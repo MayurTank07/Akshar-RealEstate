@@ -25,9 +25,11 @@ export default function StaffLogin() {
 
     try {
       const user = await loginStaff(form);
-      const requested = location.state?.from?.pathname;
+      const requestedPath = location.state?.from?.pathname;
+      const requested = requestedPath ? `${requestedPath}${location.state.from.search || ""}` : "";
       const fallback = user.role === "admin" ? "/admin/dashboard" : "/supervisor/dashboard";
-      navigate(requested && requested !== "/stafflogin" ? requested : fallback, { replace: true });
+      const rolePrefix = user.role === "admin" ? "/admin/" : "/supervisor/";
+      navigate(requestedPath?.startsWith(rolePrefix) ? requested : fallback, { replace: true });
     } catch (err) {
       setError(err.message || "Unable to login");
     } finally {

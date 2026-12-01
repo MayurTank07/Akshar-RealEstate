@@ -11,6 +11,7 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardList,
+  Clock3,
   Copy,
   Download,
   Edit3,
@@ -40,6 +41,7 @@ import {
   X,
 } from "lucide-react";
 import IndianMoneyInput from "../components/IndianMoneyInput";
+import NoteManagement from "../components/staff/NoteManagement";
 import { useStaffAuth } from "../contexts/useStaffAuth";
 import { useFormDraft } from "../hooks/useFormDraft";
 import { publicApi, staffApi, toQueryString } from "../services/api";
@@ -53,6 +55,7 @@ const navItems = [
   { key: "properties", label: "Property Management", icon: Building2, roles: ["admin", "supervisor"], permission: "assigned:view" },
   { key: "advanced-filter", label: "Advanced Property Filter", icon: SlidersHorizontal, roles: ["admin", "supervisor"], permission: "assigned:view" },
   { key: "supervisors", label: "Supervisor Management", icon: Users, roles: ["admin"] },
+  { key: "note-management", label: "Note Management", icon: FileText, roles: ["admin", "supervisor"] },
   { key: "owners", label: "Owner Management", icon: UserCheck, roles: ["admin", "supervisor"], permission: "owner_management" },
   { key: "enquiries", label: "Enquiries", icon: MessageSquare, roles: ["admin", "supervisor"], permission: "enquiries:view" },
   { key: "sold-rented", label: "Sold & Rented Reports", icon: FileText, roles: ["admin", "supervisor"], permission: "analytics:access" },
@@ -95,6 +98,25 @@ const defaultSupervisorPermissions = [
 
 const PROPERTY_TEXT_LIMIT = 1000;
 const PROPERTY_DESCRIPTION_MIN = 20;
+const dashboardDateFormatter = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+const dashboardShortDateFormatter = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+const dashboardTimeFormatter = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
 
 const propertyOptionGroups = {
   amenities: ["Parking", "Lift", "Security", "Garden", "Swimming Pool", "Gym", "CCTV", "Power Backup", "Club House", "WiFi", "Air Conditioning", "Water Supply", "Balcony", "Furnished", "Semi Furnished", "Modular Kitchen", "Visitor Parking", "Kids Play Area", "Fire Safety", "Pet Friendly"],
@@ -685,10 +707,10 @@ export default function AdminWorkspace({ scope = "admin" }) {
     }
   }, [activeSection, navigate, scope, section]);
 
-  const loadNotifications = async () => {
+  const loadNotifications = useCallback(async () => {
     const response = await staffApi.notifications();
     setNotifications(response.data);
-  };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -741,7 +763,7 @@ export default function AdminWorkspace({ scope = "admin" }) {
 
       <div className="lg:pl-72">
         <header className="sticky top-0 z-30 flex h-[76px] items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:h-[88px] md:px-8">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
@@ -752,7 +774,8 @@ export default function AdminWorkspace({ scope = "admin" }) {
             </button>
             <AdminSearchBar scope={scope} />
           </div>
-          <div className="flex flex-1 items-center justify-end gap-3">
+          <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-3">
+            <DashboardClock />
             <Link to="/" target="_blank" rel="noreferrer" className="wf-btn wf-btn-secondary hidden sm:inline-flex">
               <Home size={16} />
               <span className="hidden xl:inline">Visit Website</span>
@@ -798,6 +821,7 @@ export default function AdminWorkspace({ scope = "admin" }) {
           {activeSection === "properties" && <PropertiesSection canDelete={canDeleteProperty} canCreate={canCreateProperty} />}
           {activeSection === "advanced-filter" && <AdvancedPropertyFilterSection scope={scope} />}
           {activeSection === "supervisors" && <SupervisorsSection />}
+          {activeSection === "note-management" && <NoteManagement staffUser={staffUser} scope={scope} onNotificationsChanged={loadNotifications} />}
           {activeSection === "owners" && <OwnersSection />}
           {activeSection === "enquiries" && <EnquiriesSection canDelete={staffUser.role === "admin"} canManage={canManageLeads} />}
           {activeSection === "sold-rented" && <SoldRentedReportsSection role={staffUser.role} token={staffToken} />}
@@ -811,6 +835,32 @@ export default function AdminWorkspace({ scope = "admin" }) {
         </main>
       </div>
     </div>
+  );
+}
+
+function DashboardClock() {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const time = dashboardTimeFormatter.format(now).toUpperCase();
+  return (
+    <time
+      dateTime={now.toISOString()}
+      title="Current date and time in India (IST)"
+      aria-label={`${dashboardDateFormatter.format(now)}, ${time} IST`}
+      className="mr-auto flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2 py-1.5 text-slate-700 sm:px-3"
+    >
+      <Clock3 size={17} className="hidden shrink-0 text-blue-600 lg:block" aria-hidden="true" />
+      <span className="min-w-0 leading-tight">
+        <span className="block whitespace-nowrap text-[10px] font-semibold text-slate-500 sm:hidden">{dashboardShortDateFormatter.format(now)}</span>
+        <span className="hidden whitespace-nowrap text-[11px] font-semibold text-slate-500 sm:block">{dashboardDateFormatter.format(now)}</span>
+        <span className="block whitespace-nowrap text-xs font-bold tabular-nums text-slate-900">{time} <span className="font-semibold text-slate-500">IST</span></span>
+      </span>
+    </time>
   );
 }
 
@@ -1094,6 +1144,7 @@ function notificationRoute(item, scope) {
   const category = String(item.category || item.type || "").toLowerCase();
   const referenceType = String(item.referenceType || item.type || "").toLowerCase();
   const referenceId = item.referenceId || item.metadata?.propertyId || item.metadata?.enquiryId;
+  if (referenceType === "note" && referenceId) return `/${scope}/note-management?noteId=${referenceId}`;
   if ((category === "sold" || category === "rented" || category.includes("commission") || category.includes("payment")) && referenceId) {
     return `/${scope}/sold-rented?dealId=${referenceId}`;
   }
@@ -1108,6 +1159,7 @@ function notificationVisual(item) {
   if (category === "sold") return { icon: Check, color: "bg-emerald-100 text-emerald-700", label: "Sold" };
   if (category === "rented") return { icon: Home, color: "bg-cyan-100 text-cyan-700", label: "Rented" };
   if (category.includes("enquiry")) return { icon: MessageSquare, color: "bg-blue-100 text-blue-700", label: "Enquiry" };
+  if (category === "note") return { icon: FileText, color: "bg-indigo-100 text-indigo-700", label: "Note" };
   if (category.includes("property")) return { icon: Building2, color: "bg-purple-100 text-purple-700", label: "Property" };
   return { icon: Bell, color: "bg-slate-100 text-slate-700", label: labelize(category) || "Update" };
 }
@@ -1116,6 +1168,14 @@ function NotificationsPanel({ data, scope, onClose, onReload }) {
   const navigate = useNavigate();
   const [fallbackItem, setFallbackItem] = useState(null);
   const markOne = async (item) => {
+    if (item.referenceType === "note") {
+      const route = notificationRoute(item, scope);
+      if (route) {
+        onClose();
+        navigate(route);
+      }
+      return;
+    }
     await staffApi.markNotificationRead(item._id);
     await onReload();
     const route = notificationRoute(item, scope);
@@ -1128,7 +1188,7 @@ function NotificationsPanel({ data, scope, onClose, onReload }) {
   };
   const markAll = async () => {
     await staffApi.markAllNotificationsRead();
-    onReload();
+    await onReload();
   };
 
   return (
@@ -1137,7 +1197,7 @@ function NotificationsPanel({ data, scope, onClose, onReload }) {
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-base font-extrabold text-slate-950">Notifications</p>
-            <p className="mt-0.5 text-xs font-semibold text-slate-500">{data.unreadCount || 0} unread updates</p>
+            <p className="mt-0.5 text-xs font-semibold text-slate-500">{data.unreadCount || 0} unread updates{data.unreadCount > data.notifications?.length ? ` · showing ${data.notifications?.length || 0} at a time` : ""}</p>
           </div>
           <button type="button" onClick={markAll} className="rounded-full bg-white px-3 py-1.5 text-xs font-extrabold text-blue-600 shadow-sm ring-1 ring-blue-100 transition hover:bg-blue-50">
             Mark all read
@@ -1159,7 +1219,7 @@ function NotificationsPanel({ data, scope, onClose, onReload }) {
 function NotificationCard({ item, onClick }) {
   const visual = notificationVisual(item);
   const Icon = visual.icon;
-  const related = item.metadata?.propertyName || item.metadata?.customerName || item.description;
+  const related = item.metadata?.noteTitle || item.metadata?.propertyName || item.metadata?.customerName || item.description;
   return (
     <button
       type="button"
@@ -1174,13 +1234,14 @@ function NotificationCard({ item, onClick }) {
           <span className="flex items-start justify-between gap-3">
             <span className="min-w-0">
               <span className="block truncate text-sm font-extrabold text-slate-950">{item.title}</span>
-              <span className="mt-1 block line-clamp-2 text-sm leading-5 text-slate-600">{item.description || "New activity update"}</span>
+              <span className={`mt-1 block line-clamp-2 text-sm leading-5 ${item.referenceType === "note" ? "font-bold text-slate-800" : "text-slate-600"}`}>{item.description || "New activity update"}</span>
+              {item.referenceType === "note" && <span className="mt-1 block line-clamp-2 text-xs text-slate-500">{item.metadata?.senderName} · {labelize(item.metadata?.senderRole)} · {item.metadata?.preview}</span>}
             </span>
             {!item.read && <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-blue-600 shadow-[0_0_0_4px_rgba(37,99,235,0.12)]" />}
           </span>
           <span className="mt-3 flex flex-wrap items-center gap-2">
             <span className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${visual.color}`}>{visual.label}</span>
-            {item.priority === "high" && <span className="rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-extrabold text-rose-600">High Priority</span>}
+            {["high", "urgent"].includes(item.priority) && <span className="rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-extrabold text-rose-600">{labelize(item.priority)} Priority</span>}
             <span className="text-[11px] font-bold text-slate-400">{formatDate(item.createdAt)}</span>
           </span>
           {related && <span className="mt-2 block truncate text-xs font-semibold text-slate-500">{related} · {item.actorName || "System"}</span>}
