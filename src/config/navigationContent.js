@@ -132,7 +132,6 @@ export const defaultHomeSectionsContent = {
   stats: {
     items: [
       { value: "10K+", label: "Happy Clients", enabled: true },
-      { value: "15K+", label: "Properties Sold", enabled: true },
       { value: "4.9", label: "Average Rating", enabled: true },
       { value: "25+", label: "Years Experience", enabled: true },
     ],

@@ -4,25 +4,21 @@ import { responsiveImageProps } from "../utils/imageSeo";
 const types = [
   {
     title: "Apartments",
-    count: "12,500+",
     desc: "Modern, aesthetically and well furnished design for new generation",
     image: "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=800&q=80",
   },
   {
     title: "Villas",
-    count: "8,200+",
     desc: "Luxury living in the most serene locations.",
     image: "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=800&q=80",
   },
   {
     title: "Commercials",
-    count: "5,400+",
     desc: "Premium office spaces in the heart of the city.",
     image: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80",
   },
   {
     title: "Plots",
-    count: "3,800+",
     desc: "Residential and industrial plots for your next big project.",
     image: "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=800&q=80",
   },
@@ -85,8 +81,7 @@ export default function PropertyTypes() {
                       {/* Content */}
                       <div className="absolute bottom-4 left-4 right-4 text-white">
                         <h3 className="text-xl font-bold mb-2">{item.title}</h3>
-                        <p className="text-sm text-gray-200 mb-2 line-clamp-2">{item.desc}</p>
-                        <p className="text-lg font-semibold text-blue-400">{item.count}</p>
+                        <p className="text-sm text-gray-200 line-clamp-2">{item.desc}</p>
                       </div>
                     </div>
                   </div>
@@ -167,15 +162,12 @@ export default function PropertyTypes() {
                     
                     {/* Description logic */}
                     <div className={`transition-all duration-500 ease-in-out
-                      ${isActive ? "max-h-16 sm:max-h-20 lg:max-h-24 opacity-100 mb-2" : "max-h-0 opacity-0"}`}>
+                      ${isActive ? "max-h-16 sm:max-h-20 lg:max-h-24 opacity-100" : "max-h-0 opacity-0"}`}>
                       <p className="text-gray-200 text-xs sm:text-sm leading-relaxed max-w-xs sm:max-w-md lg:max-w-lg line-clamp-2 sm:line-clamp-3">
                         {item.desc}
                       </p>
                     </div>
 
-                    <p className={`font-semibold transition-all duration-500 ${isActive ? "text-base sm:text-lg lg:text-xl text-blue-400" : "text-xs sm:text-sm text-gray-300"}`}>
-                      {item.count}
-                    </p>
                   </div>
                 </div>
               </div>

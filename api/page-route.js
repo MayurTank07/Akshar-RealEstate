@@ -244,6 +244,9 @@ function publicPage(shell, pathname, page) {
     { label: "Home", href: "/" },
     pathname !== "/" && { label: page.h1, href: pathname },
   ].filter(Boolean);
+  const featuredListings = pathname === "/"
+    ? shell.match(/<section aria-label="Featured land and plot listings">[\s\S]*?<\/section>/)?.[0] || ""
+    : "";
   const body = `
     <main class="akshar-static-seo" style="max-width:960px;margin:0 auto;padding:32px 20px;font-family:Arial,sans-serif;line-height:1.6;color:#0f172a">
       <nav aria-label="Breadcrumb">${breadcrumbs.map((item, index) => `${index ? " / " : ""}<a href="${escapeHtml(item.href)}">${escapeHtml(item.label)}</a>`).join("")}</nav>
@@ -251,6 +254,7 @@ function publicPage(shell, pathname, page) {
       <p>${escapeHtml(page.body)}</p>
       ${answerBlock(page)}
       <nav aria-label="Contact Akshar Estate"><a href="tel:+919998040233">Call Akshar Estate</a> <a href="https://wa.me/919998040233?text=Hello%20Akshar%20Estate%2C%20I%20would%20like%20property%20details.">WhatsApp Akshar Estate</a></nav>
+      ${featuredListings}
       ${linkList(page.links)}
       ${contentClusters(pathname)}
     </main>`;

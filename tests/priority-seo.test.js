@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
+import pageRoute from "../api/page-route.js";
 import propertyRoute from "../api/property-route.js";
 import saleLandingRoute from "../api/sale-landing-route.js";
 import sitemapRoute from "../api/sitemap.js";
@@ -31,6 +32,10 @@ globalThis.fetch = async (input) => {
     const property = listings.find((item) => item.slug === decodeURIComponent(url.pathname.split("/").at(-1)));
     return Response.json({ data: property || null }, { status: property ? 200 : 404 });
   }
+  if (/\/public\/properties\/[a-f\d]{24}$/.test(url.pathname)) {
+    const property = listings.find((item) => item._id === url.pathname.split("/").at(-1));
+    return Response.json({ data: property || null }, { status: property ? 200 : 404 });
+  }
   return Response.json({ data: listings, pagination: { pages: 1 } });
 };
 
@@ -42,16 +47,29 @@ test("homepage fallback has one sale-focused H1", () => {
   assert.match(shell, /<h1>Agricultural Land, Plots &amp; Properties for Sale in Gujarat<\/h1>/);
 });
 
-test("homepage gives nine priority listings crawlable, stable links", () => {
+test("homepage gives nine priority listings direct canonical links and legacy IDs still redirect", async () => {
   const shell = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  const section = shell.match(/<section aria-label="Featured land and plot listings">([\s\S]*?)<\/section>/)?.[1] || "";
-  const ids = [...section.matchAll(/href="\/property\/([a-f\d]{24})"/g)].map((match) => match[1]);
-  assert.equal(ids.length, 9);
-  assert.equal(new Set(ids).size, 9);
-  assert.deepEqual(activePriorityProperties(listings).map((property) => property.propertyCode), [
+  const featuredHrefs = (html) => {
+    const section = html.match(/<section aria-label="Featured land and plot listings">([\s\S]*?)<\/section>/)?.[1] || "";
+    return [...section.matchAll(/href="(\/property\/[^"]+)"/g)].map((match) => match[1]);
+  };
+  const priorityListings = activePriorityProperties(listings);
+  assert.deepEqual(priorityListings.map((property) => property.propertyCode), [
     "AETP-AHMD-0068", "AETP-GNR-0029", "AETP-AHMD-0069", "AETP-GNR-0028", "AETP-GNR-0027",
     "AETP-GNR-0025", "AETP-GNR-0067", "AETP-GNR-0021", "AETP-VIRA-0072",
   ]);
+  const hrefs = priorityListings.map((property) => `/property/${property.slug}`);
+  assert.deepEqual(featuredHrefs(shell), hrefs);
+  const homepage = await render(pageRoute, "/api/page-route?path=__root", { path: "__root" });
+  assert.equal(homepage.status, 200);
+  assert.deepEqual(featuredHrefs(homepage.body), hrefs);
+  assert.equal((homepage.body.match(/<div id="root">/g) || []).length, 1);
+  for (const [index, href] of hrefs.entries()) {
+    assert.equal((await render(propertyRoute, href)).status, 200, href);
+    const legacy = await render(propertyRoute, `/property/${priorityListings[index]._id}`);
+    assert.equal(legacy.status, 301, href);
+    assert.equal(legacy.headers.Location, href);
+  }
 });
 
 test("property-type landing state leaves inventory matching to the page intent", () => {
@@ -68,7 +86,7 @@ test("property-type landing state leaves inventory matching to the page intent",
   }
 });
 
-async function render(handler, url) {
+async function render(handler, url, query = {}) {
   const chunks = [];
   const res = {
     statusCode: 200,
@@ -77,7 +95,7 @@ async function render(handler, url) {
     end(value = "") { chunks.push(value); },
     writeHead(status, headers) { this.statusCode = status; Object.assign(this.headers, headers); },
   };
-  await handler({ url, query: {} }, res);
+  await handler({ url, query }, res);
   return { status: res.statusCode, headers: res.headers, body: chunks.join("") };
 }
 
@@ -158,6 +176,19 @@ test("old priority property slugs redirect to current live slugs", async () => {
     const page = await render(propertyRoute, `/property/${oldSlug}`);
     assert.equal(page.status, 301, oldSlug);
     assert.equal(page.headers.Location, `/property/${currentSlug}`);
+  }
+});
+
+test("both Viramgam listings link to the registered Ahmedabad locality hub", async () => {
+  for (const listing of listings.filter(({ city }) => city === "Viramgam")) {
+    const page = await render(propertyRoute, `/property/${listing.slug}`);
+    assert.equal(page.status, 200, listing.slug);
+    const hubLink = page.body.match(/<a href="([^"]+)">Properties for sale in Viramgam<\/a>/)?.[1];
+    assert.equal(hubLink, "/properties-for-sale/ahmedabad/viramgam");
+    assert.doesNotMatch(page.body, /href="\/properties-for-sale\/viramgam"/);
+    const hub = await render(saleLandingRoute, hubLink);
+    assert.equal(hub.status, 200, hubLink);
+    assert.match(hub.body, /<h1>Properties for Sale in Viramgam, Ahmedabad<\/h1>/);
   }
 });
 

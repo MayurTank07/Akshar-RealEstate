@@ -12,6 +12,7 @@ import { PROPERTY_IMAGE_FALLBACK, propertyImageAlt, responsiveImageProps } from 
 import { trackPropertyEvent } from '../utils/analytics';
 import { generateWhatsAppShareLink, propertyWhatsAppShareMessage } from '../utils/whatsapp';
 import { priorityPropertySeo } from '../config/priorityPropertySeo';
+import { getPropertyCityLocalityPage, slugifyLocation } from '../config/locationLandingPages';
 
 function telHref(phoneNumber = "") {
   const normalized = String(phoneNumber || "").replace(/[^\d+]/g, "");
@@ -133,6 +134,7 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
 
   const title = property?.title || "Property";
   const propertyLocation = /^https?:\/\//i.test(String(property?.location || "")) ? property?.city || "Gujarat" : property?.location || property?.city || "";
+  const cityLocalityPage = getPropertyCityLocalityPage(property?.city);
   const price = property?.priceAmount || property?.price ? formatINR(property.priceAmount || property.price) : "Price on request";
   const measurement = property?.measurement;
   const unit = measurement?.unit;
@@ -164,7 +166,9 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
             <p className="mt-1 text-sm font-semibold text-blue-600">Akshar Estate The Property HUB listing</p>
             <div className="mt-2 flex items-center text-sm text-slate-500">
               <MapPin size={14} className="mr-1" />
-              {propertyLocation}
+              {cityLocalityPage && slugifyLocation(propertyLocation) === cityLocalityPage.slug ? (
+                <a className="underline underline-offset-2" href={cityLocalityPage.path}>{propertyLocation}</a>
+              ) : propertyLocation}
             </div>
           </div>
 

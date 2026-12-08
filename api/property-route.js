@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { getBhkIntentPage, getPropertyTypeIntentPage, getSaleLandingPage, slugifyLocation } from "../src/config/locationLandingPages.js";
+import { getBhkIntentPage, getPropertyCityLocalityPage, getPropertyTypeIntentPage, getSaleLandingPage, slugifyLocation } from "../src/config/locationLandingPages.js";
 import { PROPERTY_IMAGE_FALLBACK, imageSrcSet, optimizedImageUrl } from "../src/utils/imageSeo.js";
 import { buildPropertyJsonLd, schemaScriptContent } from "../src/utils/structuredData.js";
 import { priorityPropertySeo } from "../src/config/priorityPropertySeo.js";
@@ -501,7 +501,7 @@ function propertyLink(property) {
 
 function cityLandingHref(city) {
   const citySlug = slugifyLocation(city);
-  return getSaleLandingPage(citySlug)?.path || (citySlug ? `/properties-for-sale/${citySlug}` : "/properties");
+  return getSaleLandingPage(citySlug)?.path || getPropertyCityLocalityPage(city)?.path || (citySlug ? `/properties-for-sale/${citySlug}` : "/properties");
 }
 
 function localityLandingHref(city, locality) {
@@ -540,6 +540,7 @@ function propertyTypeHref(property, city, locality) {
 function buildInternalLinks(property, related = {}) {
   const city = property.city || "";
   const locality = property.locationMaster?.name || property.location || "";
+  const distinctLocality = locality && slugifyLocation(locality) !== getPropertyCityLocalityPage(city)?.slug;
   const type = property.type || property.propertyType || "";
   const nearbyLinks = String(property.nearbyLandmarks || "")
     .split(/[,.;\n]/)
@@ -556,12 +557,12 @@ function buildInternalLinks(property, related = {}) {
       { label: "Home", href: "/" },
       { label: "Properties", href: "/properties" },
       city && { label: city, href: cityLandingHref(city) },
-      locality && { label: locality, href: localityLandingHref(city, locality) },
+      distinctLocality && { label: locality, href: localityLandingHref(city, locality) },
       { label: property.title || propertyPageTitle(property), href: canonicalPath(property.slug) },
     ].filter(Boolean),
     core: [
       city && { label: `Properties for sale in ${city}`, href: cityLandingHref(city) },
-      locality && { label: `Properties for sale in ${locality}`, href: localityLandingHref(city, locality) },
+      distinctLocality && { label: `Properties for sale in ${locality}`, href: localityLandingHref(city, locality) },
       bhk && { label: `${bhk} BHK properties in ${locality || city}`, href: sameBhkHref(property, city, locality) },
       type && { label: `${type} properties in ${locality || city}`, href: propertyTypeHref(property, city, locality) },
       property.price && { label: priceLabel, href: cityLandingHref(city) },

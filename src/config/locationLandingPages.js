@@ -531,6 +531,11 @@ export function getSaleLandingPage(regionSlug = "", localitySlug = "") {
   return { ...locality, regionName: region.name, kind: "locality", path: `/properties-for-sale/${region.slug}/${locality.slug}` };
 }
 
+export function getPropertyCityLocalityPage(city) {
+  // The public catalogue uses Viramgam as a city, while the hub is a locality.
+  return slugifyLocation(city) === "viramgam" ? getSaleLandingPage("ahmedabad", "viramgam") : null;
+}
+
 export function getBhkIntentPage(regionSlug = "", localitySlug = "", intentSlug = "") {
   const page = bhkIntentPages.find((item) => item.regionSlug === regionSlug && item.localitySlug === localitySlug && item.intentSlug === intentSlug);
   if (!page) return null;
