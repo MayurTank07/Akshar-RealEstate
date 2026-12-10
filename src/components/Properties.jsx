@@ -1,27 +1,29 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowRight, Bath, BedDouble, Heart, MapPin, Maximize2 } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import useAuth from "../contexts/useAuth";
 import { publicApi } from "../services/api";
-import { formatINR } from "../utils/currency";
+import { readInventory, isSaleProperty } from "../utils/saleInventory";
+import ListingCard from "./ListingCard";
 import { normalizeProperty } from "../utils/propertyData";
-import { THUMBNAIL_IMAGE_FALLBACK, propertyImageAlt, propertyImageUrl, responsiveImageProps } from "../utils/imageSeo";
 import { activePriorityProperties } from "../config/priorityPropertySeo";
+import { hasStock } from "../utils/stockLanding";
 
 const PUBLIC_LISTING_STATUSES = ["active", "published", "available", "reserved"];
 
-export default function Properties() {
+export default function Properties({ onInventory } = {}) {
   const [properties, setProperties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
-    publicApi
-      .properties({ limit: 100, sort: "createdAt", order: "desc" })
-      .then((response) => {
+    readInventory(page => publicApi.properties({ limit: 100, page, sort: "createdAt", order: "desc" }))
+      .then((items) => {
         if (!active) return;
-        setProperties((response.data || []).map((property) => normalizeProperty(property, "home")));
+        const normalized = items.map(property => normalizeProperty(property, "home"));
+        setProperties(normalized);
+        onInventory?.(normalized.filter(isSaleProperty));
       })
       .catch((err) => {
         if (!active) return;
@@ -34,9 +36,9 @@ export default function Properties() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [onInventory]);
 
-  const saleProperties = properties.filter((property) => !/rent|lease/i.test(String(property.listingType || "")));
+  const saleProperties = properties.filter(isSaleProperty);
   const priorityProperties = activePriorityProperties(properties);
   const recentlyAdded = [...saleProperties]
     .filter((property) => PUBLIC_LISTING_STATUSES.includes(String(property.status || "active").toLowerCase()))
@@ -46,81 +48,45 @@ export default function Properties() {
       return bTime - aTime;
     })
     .slice(0, 8);
-
   const sections = [
-    {
-      title: "New Projects",
-      eyebrow: "Fresh launches",
-      description: "Newly built and newly launched projects marked by the Akshar Estate team.",
-      items: saleProperties.filter((property) => property.isNewProject),
-    },
-    {
-      title: "Featured Properties",
-      eyebrow: "Curated picks",
-      description: "Selected sale properties with useful location and property details.",
-      items: saleProperties.filter((property) => property.featured || property.tag === "Featured" || property.badge === "Featured"),
-    },
-    {
-      title: "Popular Properties",
-      eyebrow: "High demand",
-      description: "Sale properties getting strong attention across Akshar Estate searches.",
-      items: saleProperties.filter((property) => property.tag === "Hot"),
-    },
+    { id: "priority", title: "Featured listings", eyebrow: "Selected properties", items: priorityProperties },
+    { id: "recent", title: "Recently added properties", eyebrow: "Latest listings", items: recentlyAdded },
+    { id: "new-projects", title: "New projects", eyebrow: "Fresh launches", items: saleProperties.filter((property) => property.isNewProject) },
+    { id: "featured", title: "Featured properties", eyebrow: "Curated picks", items: saleProperties.filter((property) => property.featured || property.tag === "Featured" || property.badge === "Featured") },
+    { id: "popular", title: "Popular properties", eyebrow: "High demand", items: saleProperties.filter((property) => property.tag === "Hot") },
   ];
+  const shop = saleProperties.find(item => item.slug === "shop-for-sale-ahmedabad-ahmedabad-0065");
+  const browseLinks = [
+    hasStock(saleProperties, "/agricultural-land-for-sale/gandhinagar") && ["Gandhinagar farmland", "/agricultural-land-for-sale/gandhinagar"],
+    hasStock(saleProperties, "/plots-for-sale/palaj") && ["Palaj plots", "/plots-for-sale/palaj"],
+    shop && ["Ahmedabad shop", `/property/${shop.slug}`],
+  ].filter(Boolean);
 
   return (
-    <section id="properties" className="overflow-hidden bg-slate-50 py-12 sm:py-16">
+    <section id="properties" className="bg-slate-50 py-12 sm:py-16">
       <div className="wf-container">
-        <div className="mb-12">
-          <PropertyRail
-            section={{
-              title: "Featured Land, Plots & Sale Properties",
-              eyebrow: "Priority listings",
-              description: "Explore current agricultural land, plots and selected sale property with property-specific details.",
-              items: priorityProperties,
-            }}
-            loading={loading}
-            error={error}
-          />
-        </div>
-        <div className="mb-12">
-          <PropertyRail
-            section={{
-              title: "Recently Added Properties",
-              eyebrow: "Latest listings",
-              description: "Explore the newest active properties added to Akshar Estate The Property HUB.",
-              items: recentlyAdded,
-            }}
-            loading={loading}
-            error={error}
-          />
-        </div>
-
-        <div className="mb-8 flex flex-col gap-4 sm:mb-10 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-3xl">
-            <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-blue-600">
-              Featured Collection
-            </p>
-            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 md:text-4xl">
-              Land, Plots & Sale Properties
-            </h2>
-            <p className="mt-3 text-base leading-relaxed text-slate-600">
-              Browse curated Gujarat properties by freshness, editorial selection, and buyer demand.
-            </p>
+        <div className="mb-8 flex flex-col gap-3 sm:mb-10 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-blue-600">Available properties</p>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 md:text-4xl">Land, plots and property for sale</h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">Start with a location or explore the listings below.</p>
           </div>
-
-          <Link
-            to="/properties"
-            className="inline-flex w-fit items-center gap-2 text-sm font-extrabold text-blue-600 transition hover:text-blue-700"
-          >
-            View all listings
-            <ArrowRight size={17} />
+          <Link to="/properties" className="inline-flex shrink-0 items-center gap-2 text-sm font-bold text-blue-700 hover:text-blue-900">
+            View all properties <ArrowRight size={17} />
           </Link>
         </div>
-
-        <div className="space-y-10">
-          {sections.map((section) => (
-            <PropertyRail key={section.title} section={section} loading={loading} />
+        {browseLinks.length > 0 && (
+          <nav aria-label="Browse available properties" className="mb-9 grid gap-3 sm:grid-cols-3">
+            {browseLinks.map(([label, href]) => (
+              <Link key={href} to={href} className="group flex min-h-14 items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-800 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:text-blue-700 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:text-base">
+                <span>{label}</span><ArrowRight size={18} className="shrink-0 text-blue-600 transition group-hover:translate-x-0.5" />
+              </Link>
+            ))}
+          </nav>
+        )}
+        <div className="space-y-12">
+          {sections.filter((section) => section.id === "priority" || section.items.length > 0).map((section) => (
+            <PropertyGrid key={section.id} section={section} loading={loading} error={error} />
           ))}
         </div>
 
@@ -135,27 +101,54 @@ export default function Properties() {
   );
 }
 
-function PropertyRail({ section, loading = false, error = "" }) {
+function PropertyGrid({ section, loading = false, error = "" }) {
+  const railRef = useRef(null);
+  const [canScroll, setCanScroll] = useState({ previous: false, next: false });
+  const railId = `${section.id}-property-rail`;
+
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return undefined;
+    const update = () => setCanScroll({
+      previous: rail.scrollLeft > 2,
+      next: rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 2,
+    });
+    update();
+    rail.addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(rail);
+    return () => {
+      rail.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, [section.items.length]);
+
+  const scrollOneCard = (direction) => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const card = rail.querySelector("article");
+    const gap = parseFloat(getComputedStyle(rail).columnGap) || 0;
+    rail.scrollBy({
+      left: direction * ((card?.getBoundingClientRect().width || rail.clientWidth) + gap),
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  };
+
   return (
     <section>
-      <div className="mb-4 flex items-end justify-between gap-4">
+      <div className="mb-5 flex items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-slate-400">
             {section.eyebrow}
           </p>
-          <h3 className="mt-1 text-2xl font-extrabold text-slate-950">
+          <h3 className="mt-1 text-xl font-extrabold text-slate-950 sm:text-2xl">
             {section.title}
           </h3>
-          <p className="mt-1 max-w-xl text-sm leading-relaxed text-slate-500">
-            {section.description}
-          </p>
         </div>
-        <span className="hidden rounded-full bg-white px-3 py-1 text-xs font-extrabold text-slate-500 ring-1 ring-slate-200 sm:inline-flex">
-          {section.items.length} listings
-        </span>
       </div>
 
-      <div className="wf-scrollbar-none flex snap-x gap-4 overflow-x-auto pb-4 sm:gap-5">
+      <div className="relative">
+        <div id={railId} ref={railRef} role="region" aria-label={`${section.title} property listings`} tabIndex={0} className="wf-scrollbar-none flex snap-x snap-mandatory gap-5 overflow-x-auto pb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
         {loading && (
           <div className="w-full rounded-2xl border border-slate-200 bg-white p-6 text-sm font-bold text-slate-500">
             Loading live properties...
@@ -174,6 +167,15 @@ function PropertyRail({ section, loading = false, error = "" }) {
         {section.items.map((property) => (
           <PropertyCard key={property._id || property.id} property={property} />
         ))}
+        </div>
+        {section.items.length > 1 && <>
+        <button type="button" aria-label={`Previous ${section.title}`} aria-controls={railId} onClick={() => scrollOneCard(-1)} disabled={!canScroll.previous} className="absolute left-2 top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-slate-200 bg-white text-slate-900 shadow-lg transition hover:border-blue-400 hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-40 sm:left-3 sm:h-12 sm:w-12">
+          <ArrowLeft size={20} aria-hidden="true" />
+        </button>
+        <button type="button" aria-label={`Next ${section.title}`} aria-controls={railId} onClick={() => scrollOneCard(1)} disabled={!canScroll.next} className="absolute right-2 top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-slate-200 bg-white text-slate-900 shadow-lg transition hover:border-blue-400 hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-40 sm:right-3 sm:h-12 sm:w-12">
+          <ArrowRight size={20} aria-hidden="true" />
+        </button>
+        </>}
       </div>
     </section>
   );
@@ -203,91 +205,6 @@ function PropertyCard({ property }) {
     toggleSavedProperty(savedProperty);
   };
 
-  return (
-    <Link
-      to={`/property/${property.slug || property._id || property.id}`}
-      state={{ property }}
-      className="wf-card wf-card-hover group min-w-[84vw] snap-start overflow-hidden sm:min-w-[360px] lg:min-w-[390px]"
-    >
-      <div className="relative h-56 overflow-hidden bg-slate-100 sm:h-60">
-        <img
-          {...responsiveImageProps(propertyImageUrl(property, 0, THUMBNAIL_IMAGE_FALLBACK), {
-            alt: propertyImageAlt(property, 0),
-            width: 780,
-            height: 480,
-            widths: [360, 520, 780],
-            sizes: "(max-width: 640px) 84vw, 390px",
-            className: "h-full w-full object-cover transition duration-500 group-hover:scale-105",
-          })}
-        />
-
-        <span
-          className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-extrabold text-white shadow-lg ${
-            property.isNewProject
-              ? "bg-blue-600"
-              : property.tag === "Featured"
-              ? "bg-blue-600"
-              : property.tag === "New"
-              ? "bg-emerald-500"
-              : "bg-orange-500"
-          }`}
-        >
-          {property.isNewProject ? "New Project" : property.tag === "Hot" ? "Popular" : property.tag || property.badge || "Active"}
-        </span>
-
-        <button
-          type="button"
-          onClick={handleSaveClick}
-          className={`absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-white/95 shadow-lg transition hover:scale-105 ${
-            saved ? "text-rose-500" : "text-slate-400 hover:text-rose-500"
-          }`}
-          aria-label={saved ? "Remove from saved" : "Save property"}
-        >
-          <Heart size={18} fill={saved ? "currentColor" : "none"} />
-        </button>
-      </div>
-
-      <div className="p-5">
-        <h4 className="line-clamp-1 text-xl font-extrabold text-slate-950">
-          {property.title}
-        </h4>
-
-        <p className="mt-2 flex items-center gap-2 text-sm font-medium text-slate-500">
-          <MapPin size={16} className="text-blue-600" />
-          <span className="line-clamp-1">{property.location}</span>
-        </p>
-
-        <div className="mt-4 grid grid-cols-3 gap-2 text-sm font-bold text-slate-500">
-          <span className="flex items-center gap-1.5">
-            <BedDouble size={16} />
-            {property.beds}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Bath size={16} />
-            {property.baths}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Maximize2 size={16} />
-            <span className="line-clamp-1">{property.area || `${property.sqft} sq.ft`}</span>
-          </span>
-        </div>
-
-        <div className="my-4 h-px bg-slate-200" />
-
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold text-slate-400">Price</p>
-            <p className="text-xl font-extrabold text-blue-600">
-              {formatINR(property.priceAmount || property.price)}
-            </p>
-          </div>
-
-          <span className="inline-flex items-center gap-1 text-sm font-extrabold text-blue-600">
-            Details
-            <ArrowRight size={16} />
-          </span>
-        </div>
-      </div>
-    </Link>
-  );
+  return <ListingCard property={property} saved={saved} onSave={handleSaveClick}
+    className="min-w-0 shrink-0 basis-full snap-start sm:basis-[calc((100%-1.25rem)/2)] lg:basis-[calc((100%-2.5rem)/3)]" />;
 }

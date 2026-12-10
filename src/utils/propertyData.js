@@ -31,9 +31,17 @@ const PUBLIC_PRIVATE_FIELDS = [
   "statusUpdatedBy",
 ];
 
+export function reconcilePublicLandType(property) {
+  if (!/^plots?$/i.test(property.type || property.propertyType || "") || !/agricult|farm land/i.test(property.title || "")) return property;
+  const place = property.locationMaster?.name || property.location || property.city;
+  return { ...property, type: "Land", propertyType: "Land", category: "Land",
+    title: place ? `Land for sale in ${place}` : "Land for sale",
+    seoTitle: "", metaTitle: "", metaDescription: "", seoDescription: "" };
+}
+
 export function sanitizePublicProperty(property) {
   if (!property || typeof property !== "object") return property;
-  const safe = { ...property };
+  const safe = { ...reconcilePublicLandType(property) };
   PUBLIC_PRIVATE_FIELDS.forEach((field) => delete safe[field]);
   const map = property.map || {};
   return {

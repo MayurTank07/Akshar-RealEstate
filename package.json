@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --ssr server/property.jsx --outDir dist-ssr",
     "lint": "eslint .",
     "test": "node --test tests/*.test.js",
     "preview": "vite preview"

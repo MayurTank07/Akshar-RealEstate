@@ -37,9 +37,9 @@ export default function Hero() {
   const containerRef = useRef(null);
   const inputRef = useRef(null);
 
-  const localities = ["Ahmedabad", "Surat", "Vadodara", "Rajkot", "Gandhinagar", "Anand"];
+  const localities = ["Ahmedabad", "Gandhinagar", "Viramgam"];
   const tabs = ["Buy", "Sell", "New Projects", "Rent", "Pre Leased", "Barter", "ROI"];
-  const highlights = ["Agricultural land", "Residential plots", "Verified sale listings"];
+  const highlights = ["Agricultural land", "Residential plots", "Sale listings"];
 
   useEffect(() => {
     publicApi.properties({ limit: 100, sort: "createdAt", order: "desc" }).then((r) => { if (r.data?.length) setProperties(r.data); }).catch(() => {});
@@ -93,7 +93,7 @@ export default function Hero() {
   const dropdownVisible = showDropdown && (recent.length > 0 || suggestions.length > 0 || POPULAR_SEARCHES.length > 0);
 
   return (
-    <section className="relative min-h-[760px] w-full overflow-hidden bg-slate-950 sm:min-h-[720px] lg:min-h-[760px]">
+    <section className="relative min-h-[660px] w-full overflow-hidden bg-slate-950 sm:min-h-[720px] lg:min-h-[760px]">
       <img
         {...responsiveImageProps(heroImage || "/house.jpg", {
           alt: "Modern Akshar Estate The Property HUB home exterior",
@@ -110,25 +110,25 @@ export default function Hero() {
       <div className="absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-slate-950/60 to-transparent" />
       <div className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-slate-950/65 to-transparent" />
 
-      <div className="relative z-10 mx-auto flex min-h-[760px] w-full max-w-7xl flex-col justify-end px-4 pb-10 pt-28 text-white sm:min-h-[720px] sm:px-6 sm:pb-14 sm:pt-32 lg:min-h-[760px] lg:px-8">
+      <div className="relative z-10 mx-auto flex min-h-[660px] w-full max-w-7xl flex-col justify-end px-4 pb-8 pt-28 text-white sm:min-h-[720px] sm:px-6 sm:pb-14 sm:pt-32 lg:min-h-[760px] lg:px-8">
         <div className="max-w-4xl">
-          <div className="mb-4 inline-flex rounded-full border border-white/25 bg-white/15 px-5 py-2.5 text-sm font-black uppercase tracking-[0.18em] text-white shadow-lg shadow-slate-950/10 backdrop-blur sm:text-base">
+          <div className="mb-4 inline-flex rounded-full border border-white/25 bg-white/15 px-4 py-2 text-xs font-black uppercase tracking-[0.18em] text-white shadow-lg shadow-slate-950/10 backdrop-blur sm:px-5 sm:py-2.5 sm:text-base">
             Since 2006
           </div>
-          <h1 className="max-w-3xl text-[2.7rem] font-extrabold leading-[1.06] tracking-tight text-white sm:text-6xl lg:text-6xl">
+          <h1 className="max-w-3xl text-[2.35rem] font-extrabold leading-[1.06] tracking-tight text-white sm:text-6xl lg:text-6xl">
             {heroTitle}
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-blue-50/90 sm:mt-5 sm:text-lg">
             {heroSubtitle}
           </p>
-          <div className="mt-5 flex flex-wrap gap-2 sm:mt-6 sm:gap-2.5">
+          <div className="mt-5 hidden flex-wrap gap-2 sm:mt-6 sm:flex sm:gap-2.5">
             {highlights.map((item) => (
               <span key={item} className="rounded-full border border-white/15 bg-white/12 px-3.5 py-2 text-xs font-bold text-white shadow-lg shadow-slate-950/10 backdrop-blur">
                 {item}
               </span>
             ))}
           </div>
-          <div className="mt-5 flex flex-wrap gap-3 text-sm font-bold">
+          <div className="mt-5 hidden flex-wrap gap-3 text-sm font-bold sm:flex">
             <a href="tel:+919998040233" className="rounded-xl bg-white px-4 py-2.5 text-blue-900 transition hover:bg-blue-50">Call about land & plots</a>
             <a href="https://wa.me/919998040233?text=Hello%20Akshar%20Estate%2C%20I%20am%20interested%20in%20land%20or%20plots%20for%20sale." className="rounded-xl border border-white/70 px-4 py-2.5 text-white transition hover:bg-white/15">WhatsApp Akshar Estate</a>
           </div>
@@ -136,7 +136,7 @@ export default function Hero() {
 
         <form
           onSubmit={(e) => { e.preventDefault(); doSearch(); }}
-          className="mt-6 w-full rounded-[1.6rem] border border-white/70 bg-white/95 p-4 text-slate-700 shadow-2xl shadow-blue-950/30 backdrop-blur sm:mt-9 sm:max-w-4xl sm:p-6"
+          className="mt-6 w-full rounded-[1.3rem] border border-white/70 bg-white/95 p-4 text-slate-700 shadow-2xl shadow-blue-950/30 backdrop-blur sm:mt-9 sm:max-w-4xl sm:rounded-[1.6rem] sm:p-6"
         >
           <div className="wf-scrollbar-none flex gap-3 overflow-x-auto border-b border-slate-200 pb-3 text-sm sm:gap-6">
             {tabs.map((tab) => (
@@ -144,7 +144,7 @@ export default function Hero() {
                 key={tab}
                 type="button"
                 onClick={() => setActiveTab(tab)}
-                className={`whitespace-nowrap border-b-2 px-1 pb-2 font-extrabold transition ${
+                className={`whitespace-nowrap border-b-2 px-1 pb-2 font-extrabold transition ${["Pre Leased", "Barter", "ROI"].includes(tab) ? "hidden sm:block" : ""} ${
                   activeTab === tab ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500 hover:text-slate-900"
                 }`}
               >
@@ -158,6 +158,7 @@ export default function Hero() {
               <div className="flex h-12 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 shadow-sm transition-shadow focus-within:border-blue-400 focus-within:ring-4 focus-within:ring-blue-50 sm:h-14">
                 <Search size={18} className="shrink-0 text-slate-400" />
                 <input
+                  aria-label="Search properties by location or type"
                   ref={inputRef}
                   type="text"
                   value={query}
@@ -172,7 +173,7 @@ export default function Hero() {
                   autoComplete="off"
                 />
                 {query && (
-                  <button type="button" onClick={() => { setQuery(""); setSuggestions([]); inputRef.current?.focus(); }} className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
+                  <button type="button" aria-label="Clear search" onClick={() => { setQuery(""); setSuggestions([]); inputRef.current?.focus(); }} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
                     <X size={15} />
                   </button>
                 )}

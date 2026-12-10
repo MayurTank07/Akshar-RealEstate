@@ -12,12 +12,12 @@ import { responsiveImageProps } from "../utils/imageSeo";
 const services = [
   {
     title: "Agricultural Land & Plots",
-    description: "Verified agricultural land, NA plots, residential plots, and investment land with locality-specific guidance.",
+    description: "Agricultural land, NA plots, residential plots, and investment land with locality-specific guidance.",
     icon: Trees,
   },
   {
     title: "Property for Sale",
-    description: "Verified residential and commercial sale opportunities across Gujarat with clear pricing guidance.",
+    description: "Residential and commercial sale opportunities across Gujarat with clear pricing guidance.",
     icon: Home,
   },
   {
@@ -42,7 +42,7 @@ const services = [
   },
 ];
 
-const steps = ["Requirement discovery", "Verified shortlist", "Requirement coordination", "Negotiation support", "Closure assistance"];
+const steps = ["Requirement discovery", "Property shortlist", "Requirement coordination", "Negotiation support", "Closure assistance"];
 
 export default function ServicesPage() {
   const navigate = useNavigate();
@@ -72,7 +72,7 @@ export default function ServicesPage() {
           />
           <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-blue-950/80 to-slate-950/70" />
           <div className="wf-container relative z-10 pb-20">
-            <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Services" }]} className="mb-6 text-blue-100" />
+            <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Services" }]} className="mb-6" variant="dark" />
             <p className="inline-flex rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-extrabold uppercase tracking-[0.22em] text-blue-100 backdrop-blur">
               Real Estate Services
             </p>
@@ -80,7 +80,7 @@ export default function ServicesPage() {
               Focused property services for serious buyers, owners, and investors.
             </h1>
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-blue-50/90 sm:text-lg">
-              We keep the process clean: verified options, practical advice, fast coordination, and long-term real estate value.
+              We keep the process clear with property options, practical advice and visit coordination.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <button onClick={() => navigate("/pricing", { state: { category: "Buy", city: "Ahmedabad", filters: { activeCity: "Ahmedabad", activeType: "All", query: "", searchType: "Buy" } } })} className="wf-btn wf-btn-primary sm:px-6">

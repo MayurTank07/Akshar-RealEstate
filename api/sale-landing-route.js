@@ -1,3 +1,7 @@
+import { propertyImageAlt } from "../src/utils/imageSeo.js";
+import { campaignKeys, campaignSuffix } from "../src/utils/campaignParams.js";
+import { unavailable } from "../src/utils/unavailable.js";
+import { propertyBhk, propertyType, propertyMatchesPage, isSaleProperty, readInventory, groupShortlist, shortlistTitle, shortlistLocality, visitLink } from "../src/utils/saleInventory.js";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -18,9 +22,6 @@ const API_BASE_URL =
   process.env.API_BASE_URL ||
   "https://akshar-realestate-backend.onrender.com/api";
 const PAGE_SIZE = 9;
-const INDEXABLE_PROPERTY_STATUSES = ["active", "published", "available", "reserved"];
-const PROPERTY_FETCH_LIMIT = 100;
-const MAX_PROPERTY_PAGES = 25;
 const SALE_PATH_RE = /^\/properties-for-sale\/([^/?#]+)(?:\/([^/?#]+))?(?:\/([^/?#]+))?\/?/i;
 const TYPE_PATH_RE = /^\/(agricultural-land-for-sale|plots-for-sale|flats-for-sale|2-bhk-flats-for-sale|commercial-property|industrial-property)\/([^/?#]+)\/?/i;
 
@@ -76,24 +77,18 @@ function replaceRoot(html, body) {
 }
 
 async function fetchPublicProperties() {
-  const properties = [];
-  for (let page = 1; page <= MAX_PROPERTY_PAGES; page += 1) {
-    const response = await fetch(`${API_BASE_URL}/public/properties?limit=${PROPERTY_FETCH_LIMIT}&page=${page}&sort=createdAt&order=desc`);
-    if (!response.ok) break;
-    const body = await response.json();
-    const rows = Array.isArray(body?.data) ? body.data : [];
-    properties.push(...rows);
-    const totalPages = Number(body?.pagination?.pages || 1);
-    if (!rows.length || page >= totalPages) break;
-  }
-  return properties;
+  return readInventory(async (page) => {
+    const response = await fetch(`${API_BASE_URL}/public/properties?limit=100&page=${page}&sort=createdAt&order=desc`, { signal: AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error("Inventory unavailable");
+    return response.json();
+  });
 }
 
 async function fetchPublicBlogs(page) {
   const guides = seoGuidesForPath(page.path);
   const location = page.localityName || page.name || page.city || "";
   try {
-    const response = await fetch(`${API_BASE_URL}/public/blogs?location=${encodeURIComponent(location)}&limit=4`);
+    const response = await fetch(`${API_BASE_URL}/public/blogs?location=${encodeURIComponent(location)}&limit=4`, { signal: AbortSignal.timeout(12000) });
     if (!response.ok) return guides;
     const body = await response.json();
     return [...guides, ...(Array.isArray(body?.data) ? body.data.filter(isEditoriallyIndexableBlog) : [])];
@@ -102,83 +97,17 @@ async function fetchPublicBlogs(page) {
   }
 }
 
-function propertyLocationText(property = {}) {
-  return [property.locationMaster?.name || property.location, property.city].filter(Boolean).join(" ");
-}
-
-function slugContainsLocation(haystackSlug = "", needleSlug = "") {
-  if (!haystackSlug || !needleSlug) return false;
-  return haystackSlug === needleSlug ||
-    haystackSlug.startsWith(`${needleSlug}-`) ||
-    haystackSlug.endsWith(`-${needleSlug}`) ||
-    haystackSlug.includes(`-${needleSlug}-`);
-}
-
-function pageLocationSlugs(page, fallbackSlug = "") {
-  return [fallbackSlug, ...(page.matchSlugs || [])].filter(Boolean);
-}
-
-function propertyMatchesPage(property, page) {
-  const locationSlug = slugifyLocation(property.locationMaster?.name || property.location || property.map?.area || "");
-  const citySlug = slugifyLocation(property.city || property.map?.city || "");
-  if (page.kind === "bhk") return pageLocationSlugs(page, page.localitySlug).some((slug) => slugContainsLocation(locationSlug, slug)) && propertyBhk(property) === Number(page.bhk);
-  if (page.kind === "property-type") {
-    const placeMatches = page.cityWide
-      ? citySlug === slugifyLocation(page.city)
-      : pageLocationSlugs(page, page.locationSlug).some((slug) => slugContainsLocation(locationSlug, slug));
-    return placeMatches && typeMatchesIntent(property, page) && (!page.bhk || propertyBhk(property) === page.bhk);
-  }
-  if (page.kind === "locality") return pageLocationSlugs(page, page.slug).some((slug) => slugContainsLocation(locationSlug, slug));
-  if (page.locations?.length) {
-    const allowed = page.locations.map(slugifyLocation);
-    return allowed.some((slug) => slugContainsLocation(locationSlug, slug) || citySlug === slug);
-  }
-  return citySlug === slugifyLocation(page.city || page.name) || propertyLocationText(property).toLowerCase().includes(page.name.toLowerCase());
-}
-
-function propertyBhk(property = {}) {
-  return Number(property.bhk || property.beds || 0);
-}
-
-function propertyType(property = {}) {
-  return property.type || property.propertyType || "Property";
-}
-
-function typeMatchesIntent(property = {}, page = {}) {
-  const haystack = [
-    property.type,
-    property.propertyType,
-  ].join(" ").toLowerCase();
-  if (page.prefix === "plots-for-sale" && /agricult|farm/i.test(`${property.category || ""} ${property.title || ""}`)) return false;
-  return (page.typeMatchers || []).some((matcher) => haystack.includes(String(matcher).toLowerCase()));
-}
-
-function isIndexableProperty(property = {}) {
-  return Boolean(
-    property.slug &&
-    INDEXABLE_PROPERTY_STATUSES.includes(String(property.status || "").toLowerCase()) &&
-    property.isIndexable !== false &&
-    !property.deletedAt &&
-    property.visibility !== "private"
-  );
-}
-
 function propertyLink(property = {}) {
   return property.slug ? `/property/${property.slug}` : "/properties";
 }
 
 function propertyPlaceParts(property = {}) {
-  const places = [property.location, property.city].filter(Boolean);
+  const places = [shortlistLocality(property), property.city].filter(Boolean);
   return places.filter((place, index) => places.findIndex((item) => String(item).toLowerCase() === String(place).toLowerCase()) === index);
 }
 
 function propertyImage(property = {}) {
   return property.image || property.gallery?.[0] || property.images?.[0] || THUMBNAIL_IMAGE_FALLBACK;
-}
-
-function propertyImageAlt(property = {}) {
-  const location = propertyPlaceParts(property).join(", ");
-  return `Exterior view of ${propertyType(property).toLowerCase()} in ${location || "Gujarat"}`;
 }
 
 function propertyImageAttributes(property = {}) {
@@ -458,14 +387,16 @@ function buildListings(listings) {
   if (!listings.length) {
     return "<p>No active matching properties are available right now. Contact Akshar Estate for fresh inventory in this location.</p>";
   }
-  return `<ol>${listings.map((property) => `
+  return Array.from(groupShortlist(listings), ([label, items]) => `<section><h3>${escapeHtml(label)}</h3><ol>${items.map((property) => `
     <li>
       <article>
         <img ${propertyImageAttributes(property)} style="max-width:280px;height:auto" />
-        <h3><a href="${escapeHtml(propertyLink(property))}">${escapeHtml(`${propertyBhk(property) ? `${propertyBhk(property)} BHK ` : ""}${propertyType(property)} for sale in ${propertyPlaceParts(property).join(", ") || "Gujarat"}`)}</a></h3>
+        <h3><a href="${escapeHtml(propertyLink(property))}">${escapeHtml(shortlistTitle(property))}</a></h3>
         <p>${escapeHtml([formatPrice(property), propertyArea(property), ...propertyPlaceParts(property)].filter(Boolean).join(" | "))}</p>
+        ${property.availability ? `<p>${escapeHtml(property.availability)}</p>` : ""}
+        <a href="${escapeHtml(visitLink(property))}">Request a visit</a>
       </article>
-    </li>`).join("")}</ol>`;
+    </li>`).join("")}</ol></section>`).join("");
 }
 
 function buildCityInventorySnapshot(page, listings) {
@@ -663,25 +594,25 @@ export default async function handler(req, res) {
     const bhkParam = firstQueryValue(req.query?.bhk) || url.searchParams.get("bhk") || "";
     const locationParam = firstQueryValue(req.query?.location) || url.searchParams.get("location") || "";
     const allowedQueryKeys = new Set(["region", "locality", "intent", "prefix", "typeLocation", "page", "type", "bhk", "location"]);
-    const hasNoise = [...url.searchParams.keys()].some((key) => !allowedQueryKeys.has(key));
+    const hasNoise = [...url.searchParams.keys()].some((key) => !allowedQueryKeys.has(key) && !campaignKeys.has(key));
     const cleanFromQuery = cleanIntentFromQuery({ locationParam, bhkParam, typeParam });
     if (cleanFromQuery && cleanFromQuery.path !== expectedPath) {
-      redirect(res, cleanFromQuery.path);
+      redirect(res, cleanFromQuery.path + campaignSuffix(url));
       return;
     }
     if (cleanFromQuery && cleanFromQuery.path === expectedPath && (url.searchParams.has("location") || url.searchParams.has("bhk") || url.searchParams.has("type"))) {
-      redirect(res, expectedPath);
+      redirect(res, expectedPath + campaignSuffix(url));
       return;
     }
     const hasCaseOrSlugVariant =
       Boolean(prefix && (decodedPrefix !== prefix || decodedTypeLocation !== typeLocation)) ||
       Boolean(!prefix && (decodedRegion !== region || (decodedLocality && decodedLocality !== locality) || (decodedIntent && decodedIntent !== intent)));
     if (requestPath !== expectedPath || hasCaseOrSlugVariant || url.pathname.endsWith("/") || hasNoise || String(firstQueryValue(req.query?.slash) || "") === "1" || pageParam === 1 && url.searchParams.has("page")) {
-      redirect(res, expectedPath);
+      redirect(res, expectedPath + campaignSuffix(url));
       return;
     }
 
-    const allProperties = (await fetchPublicProperties()).filter(isIndexableProperty);
+    const allProperties = (await fetchPublicProperties()).filter(isSaleProperty);
     const relatedBlogs = await fetchPublicBlogs(page);
     const pageListings = allProperties.filter((property) => propertyMatchesPage(property, page));
     const propertyTypes = uniqueValues(pageListings, propertyType);
@@ -714,6 +645,6 @@ export default async function handler(req, res) {
     res.end(html);
   } catch (error) {
     console.error("Sale landing route failed", error);
-    notFound(res);
+    unavailable(res);
   }
 }

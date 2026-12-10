@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import Breadcrumbs from '../components/Breadcrumbs';
@@ -11,10 +10,8 @@ import { buildBusinessSchemas } from '../utils/structuredData';
 import { responsiveImageProps } from '../utils/imageSeo';
 
 const AboutUs = () => {
-  const navigate = useNavigate();
   const siteContent = useSiteContent();
   const about = { ...defaultAboutContent, ...(siteContent.aboutContent || {}) };
-  const stats = Array.isArray(about.stats) && about.stats.length ? about.stats : defaultAboutContent.stats;
   const features = Array.isArray(about.features) && about.features.length ? about.features : defaultAboutContent.features;
   const schema = useMemo(
     () => buildBusinessSchemas({ path: '/about', pageName: 'About Akshar Estate', contact: siteContent.contactContent }),
@@ -26,34 +23,18 @@ const AboutUs = () => {
       <StructuredData id="about-business" schema={schema} />
       <Navbar />
 
-      {/* Back Arrow Section - Pushed down so it's visible below fixed Navbar */}
       <div className="pt-32 px-6 max-w-7xl mx-auto">
         <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'About Us' }]} className="mb-5" />
-        <button 
-          onClick={() => navigate('/')} 
-          className="flex items-center gap-3 text-slate-400 hover:text-blue-600 transition-all group"
-        >
-          <div className="flex items-center justify-center w-10 h-10 rounded-full border border-slate-200 group-hover:border-blue-600 group-hover:bg-blue-50 transition-all">
-            <span className="text-lg">←</span>
-          </div>
-          <span className="text-xs font-bold uppercase tracking-[0.2em]">Home</span>
-        </button>
       </div>
 
       {/* Hero Section */}
-      <section className="pt-12 pb-20 px-6 max-w-7xl mx-auto">
+      <section className="pt-8 pb-14 px-6 max-w-7xl mx-auto">
         <div className="flex flex-col md:flex-row items-end justify-between gap-8">
           <div className="md:w-2/3">
             <div className="mb-6 inline-flex rounded-full border border-blue-100 bg-blue-50 px-5 py-2.5 text-sm font-black uppercase tracking-[0.18em] text-blue-700 shadow-sm sm:text-base">
               Since 2006
             </div>
-            <h1 className="text-5xl md:text-7xl font-light tracking-tight leading-tight">
-              {about.title?.includes("Akshar Estate") ? (
-                <>
-                  {about.title.split("Akshar Estate")[0]}<span className="font-semibold text-blue-600">Akshar Estate{about.title.split("Akshar Estate").slice(1).join("Akshar Estate")}</span>
-                </>
-              ) : about.title}
-            </h1>
+            <h1 className="text-4xl font-extrabold tracking-tight leading-tight text-slate-950 sm:text-5xl md:text-6xl">About <span className="text-blue-600">Akshar Estate</span></h1>
           </div>
           <div className="md:w-1/3 pb-2 border-l-2 border-blue-600 pl-6">
             <p className="text-slate-500 text-lg leading-relaxed">
@@ -68,7 +49,7 @@ const AboutUs = () => {
         <div className="h-[500px] w-full bg-slate-200 rounded-2xl overflow-hidden relative group">
           <img 
             {...responsiveImageProps(about.heroImage, {
-              alt: "Akshar Estate The Property HUB office",
+              alt: "Office interior illustrating property consultation",
               width: 1600,
               height: 900,
               widths: [640, 960, 1280, 1600],
@@ -78,20 +59,6 @@ const AboutUs = () => {
               className: "h-full w-full object-cover transition-transform duration-1000 group-hover:scale-105",
             })}
           />
-          <div className="absolute bottom-10 left-10 bg-white p-8 rounded-xl shadow-2xl hidden md:block">
-            <div className="flex gap-12 text-center">
-              <div>
-                <p className="text-2xl font-bold text-blue-600">Since 2006</p>
-                <p className="text-xs text-slate-400 uppercase tracking-widest mt-1">Established</p>
-              </div>
-              {stats.slice(0, 2).map((item, index) => (
-                <div key={`${item.label}-${index}`}>
-                  <p className="text-3xl font-bold text-slate-900">{item.value}</p>
-                  <p className="text-xs text-slate-400 uppercase tracking-widest mt-1">{item.label}</p>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
       </section>
 

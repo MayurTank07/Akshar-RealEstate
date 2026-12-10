@@ -6,26 +6,27 @@ import MapForm from "../componetswest/MapForm";
 import Footer from "../components/Footer";
 import PriorityPropertyDetails from "../components/PriorityPropertyDetails";
 import { publicApi } from "../services/api";
-import useAuth from "../contexts/useAuth";
-import {
-  generateWhatsAppLink,
-  normalizeEnquirerName,
-  propertyWhatsAppMessage,
-  propertyWhatsAppNumber,
-  saveEnquirerName,
-  storedEnquirerName,
-  userDisplayName,
-  validateEnquirerName,
-} from "../utils/whatsapp";
+import { visitLink } from "../utils/saleInventory";
 import { sanitizePublicProperty } from "../utils/propertyData";
 import { syncPropertySeo } from "../utils/propertySeo";
 import { trackPropertyEvent } from "../utils/analytics";
 
-export default function PropertyDetails() {
+export default function PropertyDetails({ initialListing, initialFacts }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { id } = useParams();
-  const { user } = useAuth();
+  const serverProperty = useMemo(() => {
+    if (initialListing) return initialListing;
+    try {
+      const data = JSON.parse(document.getElementById("initial-property")?.textContent || "null");
+      return data?.slug === id ? sanitizePublicProperty(data) : null;
+    } catch { return null; }
+  }, [id, initialListing]);
+  const [facts, setFacts] = useState(() => initialFacts ?? document.getElementById("initial-property-facts")?.innerHTML);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setFacts(undefined), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
   const autoWhatsAppHandled = useRef(false);
   const pageViewTracked = useRef("");
   const initialProperty = useMemo(
@@ -36,23 +37,30 @@ export default function PropertyDetails() {
     ? id
     : (/^[a-f\d]{24}$/i.test(initialProperty?._id || "") ? initialProperty._id : null);
   const remoteSlug = id && !remoteId ? id : null;
-  const [property, setProperty] = useState(initialProperty);
-  const [loading, setLoading] = useState(Boolean(remoteId || remoteSlug));
+  const [property, setProperty] = useState(serverProperty || initialProperty);
+  const [loading, setLoading] = useState(!serverProperty && Boolean(remoteId || remoteSlug));
+  const [unavailable, setUnavailable] = useState(false);
   const [removed, setRemoved] = useState(false);
-  const [namePrompt, setNamePrompt] = useState({ open: false, name: storedEnquirerName(), error: "" });
-
   useEffect(() => {
+    if (serverProperty) return;
     if (!remoteId && !remoteSlug) return;
     let active = true;
+    const timer = window.setTimeout(() => {
+      if (!active) return;
+      setLoading(true);
+      setRemoved(false);
+      setUnavailable(false);
+    }, 0);
     const loader = remoteId ? publicApi.property(remoteId) : publicApi.propertyBySlug(remoteSlug);
     loader
       .then((response) => {
         if (!active) return;
+        if (!response?.data?.slug) throw new Error("Incomplete property response");
         const nextProperty = sanitizePublicProperty(response.data);
         setRemoved(false);
         setProperty(nextProperty);
         if (nextProperty?.slug && (remoteId || (remoteSlug && nextProperty.slug !== remoteSlug))) {
-          navigate(`/property/${nextProperty.slug}`, { replace: true, state: { property: nextProperty } });
+          navigate(`/property/${nextProperty.slug}${location.search}`, { replace: true, state: { property: nextProperty } });
         }
       })
       .catch((error) => {
@@ -62,15 +70,17 @@ export default function PropertyDetails() {
           setProperty(null);
           return;
         }
-        setProperty((current) => current || null);
+        setProperty(null);
+        setUnavailable(error.status !== 404);
       })
       .finally(() => {
         if (active) setLoading(false);
       });
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
-  }, [navigate, remoteId, remoteSlug]);
+  }, [navigate, remoteId, remoteSlug, serverProperty, location.search]);
 
   useEffect(() => syncPropertySeo(property), [property]);
   useEffect(() => {
@@ -80,36 +90,10 @@ export default function PropertyDetails() {
     trackPropertyEvent("property_page_view", property);
   }, [property]);
 
-  const whatsappNumber = propertyWhatsAppNumber(property);
-  const whatsappAvailable = Boolean(generateWhatsAppLink(whatsappNumber, "Hello"));
-  const enquirerName = () => userDisplayName(user) || storedEnquirerName();
-
-  const openPropertyWhatsApp = (rawName) => {
-    const name = normalizeEnquirerName(rawName);
-    const error = validateEnquirerName(name);
-    if (error) {
-      setNamePrompt({ open: true, name, error });
-      return;
-    }
-    const link = generateWhatsAppLink(whatsappNumber, propertyWhatsAppMessage(property, { customerName: name }));
-    if (!link) return;
-    trackPropertyEvent("supervisor_contacted", property, { formType: "whatsapp" });
-    saveEnquirerName(name);
-    setNamePrompt({ open: false, name, error: "" });
-    window.open(link, "_blank", "noopener,noreferrer");
-  };
-
+  const whatsappAvailable = Boolean(property?.slug);
   const requestWhatsAppEnquiry = () => {
-    if (!whatsappAvailable) return;
-    const name = enquirerName();
-    const error = validateEnquirerName(name);
-    if (error) {
-      setNamePrompt({ open: true, name, error: "" });
-      return;
-    }
-    openPropertyWhatsApp(name);
+    if (property) window.open(visitLink(property), "_blank", "noopener,noreferrer");
   };
-
   useEffect(() => {
     if (!property || autoWhatsAppHandled.current || !location.state?.triggerWhatsApp) return;
     autoWhatsAppHandled.current = true;
@@ -139,6 +123,10 @@ export default function PropertyDetails() {
     );
   }
 
+  if (unavailable) {
+    return <main className="mx-auto max-w-xl p-8"><h1>Property details temporarily unavailable</h1><p>Please try again shortly.</p><button className="mt-4 underline" onClick={() => window.location.reload()}>Retry</button></main>;
+  }
+
   if (!property) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -157,12 +145,13 @@ export default function PropertyDetails() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div data-property-visit={visitLink(property)} className="min-h-screen bg-gray-50">
       {/* Hero Section from componetswest */}
       <Hero property={property} whatsappAvailable={whatsappAvailable} onWhatsAppEnquiry={requestWhatsAppEnquiry} />
 
+      {facts ? <div id="initial-property-facts" dangerouslySetInnerHTML={{ __html: facts }} /> : <>
       {/* Map Form Section from componetswest */}
-      <MapForm property={property} />
+      <MapForm key={property.slug} property={property} />
 
       {/* Amenities Section from componetswest */}
       <Amenities property={property} whatsappAvailable={whatsappAvailable} onWhatsAppEnquiry={requestWhatsAppEnquiry} />
@@ -181,54 +170,7 @@ export default function PropertyDetails() {
 
       {/* Footer */}
       <Footer />
-      <WhatsAppNamePrompt
-        state={namePrompt}
-        onChange={(name) => setNamePrompt((current) => ({ ...current, name, error: "" }))}
-        onClose={() => setNamePrompt((current) => ({ ...current, open: false, error: "" }))}
-        onSubmit={() => openPropertyWhatsApp(namePrompt.name)}
-      />
-    </div>
-  );
-}
-
-function WhatsAppNamePrompt({ state, onChange, onClose, onSubmit }) {
-  if (!state.open) return null;
-  return (
-    <div className="fixed inset-0 z-[700] flex items-center justify-center bg-slate-950/55 px-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-[0_25px_80px_rgba(15,23,42,0.28)]">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-extrabold text-slate-950">Enter your name</h2>
-            <p className="mt-2 text-sm font-semibold leading-6 text-slate-500">Enter your name to continue with the WhatsApp enquiry.</p>
-          </div>
-          <button type="button" onClick={onClose} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" aria-label="Close WhatsApp name prompt">
-            x
-          </button>
-        </div>
-        <form
-          className="mt-5 space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSubmit();
-          }}
-        >
-          <label>
-            <span className="mb-2 block text-sm font-bold text-slate-700">Your name</span>
-            <input
-              autoFocus
-              className="wf-input"
-              value={state.name}
-              onChange={(event) => onChange(event.target.value)}
-              placeholder="e.g. Mayur Tank"
-            />
-          </label>
-          {state.error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700">{state.error}</p>}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <button type="button" onClick={onClose} className="wf-btn wf-btn-secondary">Cancel</button>
-            <button type="submit" className="wf-btn bg-[#25D366] text-white hover:bg-[#1ebe5d]">Continue to WhatsApp</button>
-          </div>
-        </form>
-      </div>
+      </>}
     </div>
   );
 }

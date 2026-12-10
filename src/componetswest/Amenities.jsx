@@ -115,7 +115,7 @@ export default function PropertyAmenities({ property, whatsappAvailable, onWhats
       {/* Pricing & Actions Card */}
       <div className="bg-white border border-gray-100 rounded-[20px] p-8 shadow-sm">
         <div className="mb-6">
-          <span className="text-gray-400 text-sm font-medium">Price</span>
+          <span className="text-gray-600 text-sm font-medium">Price</span>
           <div className="text-3xl font-bold text-[#2563eb] mt-1">{price}</div>
         </div>
 
@@ -130,14 +130,14 @@ export default function PropertyAmenities({ property, whatsappAvailable, onWhats
             type="button"
             onClick={handleWhatsAppClick}
             disabled={!whatsappAvailable}
-            title={whatsappAvailable ? "Enquire on WhatsApp" : "WhatsApp number is not available for this property"}
-            className="w-full bg-[#25D366] hover:bg-[#1ebe5d] text-white font-bold py-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-lg shadow-emerald-100 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none"
+            title={whatsappAvailable ? "Request a visit" : "WhatsApp number is not available for this property"}
+            className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-lg shadow-emerald-100 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none"
           >
             <MessageCircle className="w-5 h-5 fill-current" />
-            {whatsappAvailable ? "Enquire on WhatsApp" : "WhatsApp unavailable"}
+            {whatsappAvailable ? "Request a visit" : "WhatsApp unavailable"}
           </button>
 
-          <button type="button" onClick={handleCallClick} disabled={!callLink} className="w-full bg-[#059669] hover:bg-emerald-700 text-white font-bold py-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-lg shadow-emerald-50 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none">
+          <button type="button" onClick={handleCallClick} disabled={!callLink} className="w-full bg-emerald-700 hover:bg-emerald-700 text-white font-bold py-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-lg shadow-emerald-50 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none">
             <Phone className="w-5 h-5 fill-current" />
             Call Now
           </button>
@@ -149,7 +149,7 @@ export default function PropertyAmenities({ property, whatsappAvailable, onWhats
           <div className="space-y-3">
             {details.map(([label, value], index) => (
               <div key={`${label}-${index}`} className="flex justify-between items-center gap-5 text-sm">
-                <span className="text-gray-400 font-medium">{label}</span>
+                <span className="text-gray-600 font-medium">{label}</span>
                 <span className="text-right text-gray-700 font-semibold">{value}</span>
               </div>
             ))}

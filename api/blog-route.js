@@ -104,6 +104,8 @@ function buildBlogPage(blog) {
         <header>
           <p style="margin:0 0 8px;color:#2563eb;font-weight:700">${escapeHtml(blog.category || "Property Guide")}</p>
           <h1 style="font-size:36px;line-height:1.2;margin:0 0 12px">${escapeHtml(blog.title)}</h1>
+          ${blog.reviewedBy && blog.reviewedAt ? `<p>Reviewed by ${escapeHtml(blog.reviewedBy)} · ${escapeHtml(formatDate(blog.reviewedAt))}</p>` : ""}
+          ${blog.localEvidence ? `<p>${escapeHtml(blog.localEvidence)}</p>` : ""}
           <p>${escapeHtml([blog.author, formatDate(blog.publishedAt)].filter(Boolean).join(" | "))}</p>
           ${blog.excerpt ? `<p>${escapeHtml(blog.excerpt)}</p>` : ""}
         </header>

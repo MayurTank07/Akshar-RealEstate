@@ -1,8 +1,9 @@
+import { unavailable } from "../src/utils/unavailable.js";
+import { propertyMatchesPage, isSaleProperty, isIndexableProperty, readInventory } from "../src/utils/saleInventory.js";
 import {
   INTENT_LANDING_PAGES,
   SALE_LANDING_PAGES,
   SITE_ORIGIN,
-  slugifyLocation,
 } from "../src/config/locationLandingPages.js";
 import { isEditoriallyIndexableBlog } from "../src/utils/blogEditorial.js";
 import { SEO_GUIDES } from "../src/config/seoGuides.js";
@@ -29,9 +30,6 @@ const SITEMAP_FILES = [
   "sitemap-property-types.xml",
   "sitemap-blog.xml",
 ];
-const SITEMAP_PROPERTY_STATUSES = ["active", "published", "available", "reserved"];
-const PROPERTY_FETCH_LIMIT = 100;
-const MAX_PROPERTY_PAGES = 25;
 
 function escapeXml(value) {
   return String(value || "")
@@ -53,81 +51,19 @@ function cleanDate(value) {
 }
 
 async function fetchPublicProperties() {
-  const properties = [];
-  for (let page = 1; page <= MAX_PROPERTY_PAGES; page += 1) {
-    const response = await fetch(`${API_BASE_URL}/public/properties?limit=${PROPERTY_FETCH_LIMIT}&page=${page}&sort=updatedAt&order=desc`);
-    if (!response.ok) break;
-    const body = await response.json();
-    const rows = Array.isArray(body?.data) ? body.data : [];
-    properties.push(...rows);
-    const totalPages = Number(body?.pagination?.pages || 1);
-    if (!rows.length || page >= totalPages) break;
-  }
-  return properties;
+  return readInventory(async (page) => {
+    const response = await fetch(`${API_BASE_URL}/public/properties?limit=100&page=${page}&sort=createdAt&order=desc`, { signal: AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error("Inventory unavailable");
+    return response.json();
+  });
 }
 
 async function fetchPublicBlogs() {
-  const response = await fetch(`${API_BASE_URL}/public/blogs?limit=50`);
-  if (!response.ok) return [];
+  const response = await fetch(`${API_BASE_URL}/public/blogs?limit=50`, { signal: AbortSignal.timeout(12000) });
+  if (!response.ok) throw new Error("Blog feed unavailable");
   const body = await response.json();
-  return Array.isArray(body?.data) ? body.data : [];
-}
-
-function propertyBhk(property = {}) {
-  return Number(property.bhk || property.beds || 0);
-}
-
-function propertyText(property = {}) {
-  return [
-    property.type,
-    property.propertyType,
-  ].join(" ").toLowerCase();
-}
-
-function slugContainsLocation(haystackSlug = "", needleSlug = "") {
-  if (!haystackSlug || !needleSlug) return false;
-  return haystackSlug === needleSlug ||
-    haystackSlug.startsWith(`${needleSlug}-`) ||
-    haystackSlug.endsWith(`-${needleSlug}`) ||
-    haystackSlug.includes(`-${needleSlug}-`);
-}
-
-function pageLocationSlugs(page, fallbackSlug = "") {
-  return [fallbackSlug, ...(page.matchSlugs || [])].filter(Boolean);
-}
-
-function propertyLocationSlug(property = {}) {
-  return slugifyLocation(property.locationMaster?.name || property.location || property.map?.area || "");
-}
-
-function propertyMatchesPage(property, page) {
-  const locationSlug = propertyLocationSlug(property);
-  const citySlug = slugifyLocation(property.city || property.map?.city || "");
-  if (page.kind === "locality") return pageLocationSlugs(page, page.slug).some((slug) => slugContainsLocation(locationSlug, slug));
-  if (page.kind === "region" && page.locations?.length) {
-    return page.locations.map(slugifyLocation).some((slug) => slugContainsLocation(locationSlug, slug) || citySlug === slug);
-  }
-  if (page.kind === "region") return citySlug === slugifyLocation(page.city || page.name);
-  if (page.kind === "bhk") return pageLocationSlugs(page, page.localitySlug).some((slug) => slugContainsLocation(locationSlug, slug)) && propertyBhk(property) === Number(page.bhk);
-  if (page.kind === "property-type") {
-    const placeMatches = page.cityWide
-      ? citySlug === slugifyLocation(page.city)
-      : pageLocationSlugs(page, page.locationSlug).some((slug) => slugContainsLocation(locationSlug, slug));
-    const ambiguousPlot = page.prefix === "plots-for-sale" && /agricult|farm/i.test(`${property.category || ""} ${property.title || ""}`);
-    return placeMatches && !ambiguousPlot && (!page.bhk || propertyBhk(property) === page.bhk) &&
-      (page.typeMatchers || []).some((matcher) => propertyText(property).includes(String(matcher).toLowerCase()));
-  }
-  return false;
-}
-
-function isSitemapEligibleProperty(property = {}) {
-  return Boolean(
-    property.slug &&
-    SITEMAP_PROPERTY_STATUSES.includes(String(property.status || "").toLowerCase()) &&
-    property.isIndexable !== false &&
-    !property.deletedAt &&
-    property.visibility !== "private"
-  );
+  if (!Array.isArray(body?.data)) throw new Error("Incomplete blog feed");
+  return body.data;
 }
 
 function salePages() {
@@ -155,7 +91,7 @@ function dedupe(entries) {
 }
 
 function activeInventoryPageEntries(properties, pages) {
-  const indexableProperties = properties.filter(isSitemapEligibleProperty);
+  const indexableProperties = properties.filter(isSaleProperty);
   return pages.flatMap((page) => {
     const matches = indexableProperties.filter((property) => propertyMatchesPage(property, page));
     if (!page.verified || !page.intro || page.duplicateOf || !matches.length) return [];
@@ -169,7 +105,7 @@ function pageEntries() {
 
 function propertyEntries(properties) {
   return properties
-    .filter(isSitemapEligibleProperty)
+    .filter(isIndexableProperty)
     .map((property) => ({
       path: `/property/${property.slug}`,
       lastmod: property.lastModifiedAt || property.updatedAt || property.publishedAt,
@@ -211,16 +147,18 @@ function urlset(entries) {
   ].join("\n");
 }
 
-function sitemapIndex(files, lastmod) {
+function sitemapIndex(files, feeds) {
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...files.map((file) => [
+    ...files.map((file) => {
+      const lastmod = feeds[file].map(entry => cleanDate(entry.lastmod)).filter(Boolean).sort().at(-1);
+      return [
       "  <sitemap>",
       `    <loc>${escapeXml(absoluteUrl(`/${file}`))}</loc>`,
       cleanDate(lastmod) ? `    <lastmod>${escapeXml(cleanDate(lastmod))}</lastmod>` : "",
       "  </sitemap>",
-    ].filter(Boolean).join("\n")),
+    ].filter(Boolean).join("\n"); }),
     '</sitemapindex>',
   ].join("\n");
 }
@@ -230,11 +168,9 @@ function requestedSitemap(req) {
   return url.pathname.split("/").pop() || "sitemap.xml";
 }
 
-export default async function handler(req, res) {
+async function serveSitemap(req, res) {
   const file = requestedSitemap(req);
   const [properties, blogs] = await Promise.all([fetchPublicProperties(), fetchPublicBlogs()]);
-  const blogLastmod = [...SEO_GUIDES, ...blogs].map((blog) => blog.updatedAt || blog.publishedAt).filter(Boolean).sort().at(-1);
-  const lastmod = [newestLastmod(properties), blogLastmod, "2026-07-22"].filter(Boolean).sort().at(-1);
   const feeds = {
     "sitemap-pages.xml": pageEntries(),
     "sitemap-properties.xml": propertyEntries(properties),
@@ -245,11 +181,19 @@ export default async function handler(req, res) {
   const indexFiles = SITEMAP_FILES.filter((item) => (feeds[item] || []).length > 0);
 
   const xml = file === "sitemap.xml"
-    ? sitemapIndex(indexFiles, lastmod)
+    ? sitemapIndex(indexFiles, feeds)
     : urlset(feeds[file] || []);
 
   res.statusCode = SITEMAP_FILES.includes(file) || file === "sitemap.xml" ? 200 : 404;
   res.setHeader("Content-Type", "application/xml; charset=utf-8");
   res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
   res.end(xml);
+}
+
+export default async function handler(req, res) {
+  try {
+    await serveSitemap(req, res);
+  } catch {
+    unavailable(res);
+  }
 }

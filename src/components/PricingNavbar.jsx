@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Bookmark, ChevronDown, Clock, Home, LogIn, LogOut, Menu, Search, SlidersHorizontal, User, X } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ArrowRight, Bookmark, ChevronDown, Clock, Home, LogIn, LogOut, Menu, Search, User, X } from "lucide-react";
 import BrandLogo from "./BrandLogo";
 import SavedBadge from "./SavedBadge";
 import useAuth from "../contexts/useAuth";
@@ -8,6 +8,7 @@ import useSiteContent from "../hooks/useSiteContent";
 import { cityOptionsFromAreas } from "../config/navigationContent";
 import { generateSearchSuggestions } from "../utils/propertySearch";
 
+const subscribeToHydration = () => () => {};
 const RECENT_KEY = "akshar_recent_searches";
 function getRecent() {
   try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); } catch { return []; }
@@ -31,11 +32,13 @@ export default function PricingNavbar({
   onCategoryChange,
   onCityChange,
   onQueryChange,
-  onToggleFilters,
   properties = [],
 }) {
   const navigate = useNavigate();
-  const { isAuthenticated, logout, savedProperties } = useAuth();
+  const auth = useAuth();
+  const interactive = useSyncExternalStore(subscribeToHydration, () => true, () => false);
+  const isAuthenticated = interactive && auth.isAuthenticated;
+  const { logout, savedProperties } = auth;
   const siteContent = useSiteContent();
   const cities = cityOptionsFromAreas(siteContent.navbarAreas);
   const savedCount = savedProperties.length;
@@ -122,10 +125,10 @@ export default function PricingNavbar({
                 className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-extrabold text-slate-700 transition hover:bg-slate-100"
                 onClick={toggleMobileSearch}
                 aria-expanded={mobileSearchOpen}
-                aria-label={mobileSearchOpen ? "Hide search filters" : "Show search filters"}
+                aria-label={mobileSearchOpen ? "Hide search" : "Show search"}
               >
-                {mobileSearchOpen ? <X size={18} /> : <SlidersHorizontal size={18} />}
-                Filter
+                {mobileSearchOpen ? <X size={18} /> : <Search size={18} />}
+                Search
               </button>
               <button
                 type="button"
@@ -199,16 +202,7 @@ export default function PricingNavbar({
                     <X size={16} />
                   </button>
                 )}
-                {onToggleFilters && (
-                  <button
-                    type="button"
-                    onClick={onToggleFilters}
-                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-blue-600 transition hover:bg-blue-50 xl:hidden"
-                    aria-label="Toggle filters"
-                  >
-                    <SlidersHorizontal size={17} />
-                  </button>
-                )}
+
               </div>
 
               {showSuggestions && (
@@ -257,10 +251,6 @@ export default function PricingNavbar({
             )}
           </div>
           <div className="flex items-center gap-2 lg:hidden">
-            <button type="button" onClick={() => navigate("/")} className="wf-btn wf-btn-secondary flex-1">
-              <Home size={16} />
-              Home
-            </button>
             {isAuthenticated && (
               <button type="button" onClick={() => navigate("/saved")} className="wf-btn wf-btn-secondary flex-1">
                 <Bookmark size={16} />

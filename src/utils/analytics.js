@@ -19,7 +19,7 @@ const CAMPAIGN_PARAMS = {
   utm_source: "utmSource",
   utm_medium: "utmMedium",
   utm_campaign: "utmCampaign",
-  utm_term: "utmTerm",
+
   utm_content: "utmContent",
   gclid: "gclid",
   fbclid: "fbclid",
@@ -31,7 +31,7 @@ const CAMPAIGN_PARAMS = {
 
 function readStoredCampaign() {
   try {
-    return JSON.parse(localStorage.getItem(CAMPAIGN_KEY) || "{}");
+    return JSON.parse(sessionStorage.getItem(CAMPAIGN_KEY) || "{}");
   } catch {
     return {};
   }
@@ -41,14 +41,18 @@ export function captureCampaignFromUrl() {
   if (typeof window === "undefined") return {};
   const params = new URLSearchParams(window.location.search);
   const campaign = { ...readStoredCampaign() };
+  if (campaign.landingPage) return campaign;
   Object.entries(CAMPAIGN_PARAMS).forEach(([param, key]) => {
     const value = params.get(param);
-    if (value) campaign[key] = value.slice(0, 180);
+    if (value && /^[a-z0-9_-]{1,100}$/i.test(value) && !/\d{8,}/.test(value)) campaign[key] = value;
   });
+  campaign.landingPage = window.location.pathname;
+  const referrer = document.referrer && URL.canParse(document.referrer) ? new URL(document.referrer) : null;
+  campaign.landingSource = campaign.utmSource || campaign.ref || (referrer && referrer.origin !== window.location.origin ? referrer.hostname : "direct");
   if (Object.keys(campaign).length) {
     campaign.capturedAt = new Date().toISOString();
     try {
-      localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(campaign));
+      sessionStorage.setItem(CAMPAIGN_KEY, JSON.stringify(campaign));
     } catch {
       // Campaign attribution is useful, but it should never block rendering.
     }
@@ -73,8 +77,6 @@ export function analyticsPropertyContext(property = {}) {
     listingType: property?.listingType || property?.dealType || "",
     assignedSupervisor: {
       id: broker.id || "",
-      name: broker.name || "",
-      companyName: broker.companyName || "",
     },
   };
 }
@@ -93,15 +95,13 @@ function cleanPayload(eventName, payload = {}) {
     listingType: safeString(payload.listingType),
     assignedSupervisor: {
       id: safeString(payload.assignedSupervisor?.id, 80),
-      name: safeString(payload.assignedSupervisor?.name),
-      companyName: safeString(payload.assignedSupervisor?.companyName),
     },
-    pagePath: typeof window !== "undefined" ? safeString(`${window.location.pathname}${window.location.search}`, 300) : "",
+    pagePath: typeof window !== "undefined" ? safeString(window.location.pathname, 300) : "",
     pageTitle: typeof document !== "undefined" ? safeString(document.title) : "",
-    referrer: typeof document !== "undefined" ? safeString(document.referrer, 300) : "",
-    source: safeString(payload.source || campaign.utmSource || campaign.ref),
+    referrer: typeof document !== "undefined" ? (document.referrer ? new URL(document.referrer).origin : "") : "",
+    source: safeString(payload.source || campaign.landingSource || campaign.utmSource),
     campaign,
-    metadata: payload.metadata || {},
+    metadata: Object.fromEntries(Object.entries(payload.metadata || {}).filter(([key]) => ["formType", "mapProvider", "resultCount", "filterName", "imageIndex", "shareMethod", "searchType"].includes(key))),
   };
 }
 

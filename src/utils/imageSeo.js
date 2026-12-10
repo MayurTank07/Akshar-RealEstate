@@ -1,16 +1,23 @@
 export const PROPERTY_IMAGE_FALLBACK = "https://placehold.co/1200x800/f8fafc/475569?text=No+Property+Image";
 export const THUMBNAIL_IMAGE_FALLBACK = "https://placehold.co/420x300/f8fafc/475569?text=Property";
 
+export const propertyHeroImage = {
+  width: 768,
+  height: 480,
+  widths: [480, 640, 768, 960, 1280, 1600],
+  sizes: "(max-width: 768px) calc(100vw - 32px), (max-width: 1200px) 96vw, 1184px",
+};
+
 const DEFAULT_WIDTHS = [480, 768, 1024, 1360, 1600];
 
 export function propertyImageAlt(property, index = 0) {
   const savedAlt = property?.imageAltTexts?.[index];
   const repeatedAlt = savedAlt && property?.imageAltTexts?.filter((item) => item === savedAlt).length > 1;
-  if (savedAlt && !repeatedAlt) return savedAlt;
-  const location = [property?.locationMaster?.name || property?.location, property?.city].filter(Boolean).join(" ");
+  if (savedAlt && !repeatedAlt && !/https?:|maps\.app|goo\.gl/i.test(savedAlt)) return savedAlt;
+  const places = [property?.locationMaster?.name || property?.location, property?.city];
+  const location = [...new Set(places.filter(value => value && !/https?:|goo\.gl/i.test(value)))].join(", ");
   const type = property?.bhk ? `${property.bhk} BHK ${property?.type || property?.propertyType || "property"}` : property?.type || property?.propertyType || "property";
-  const views = ["Exterior view", "Living room", "Bedroom", "Kitchen", "Balcony", "Interior view", "Entrance view", "Floor plan"];
-  return `${views[index % views.length]} of ${type} in ${location || "Gujarat"}`;
+  return `${type} in ${location || "Gujarat"}, photo ${index + 1}`;
 }
 
 export function propertyImageUrl(property, index = 0, fallback = PROPERTY_IMAGE_FALLBACK) {

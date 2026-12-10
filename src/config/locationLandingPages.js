@@ -322,9 +322,9 @@ const propertyTypeIntentPages = [
     city: "Gandhinagar",
     cityWide: true,
     typeMatchers: ["Agriculture land", "agricultural land", "farm land"],
-    title: "Agricultural Land for Sale in Gandhinagar | Akshar Estate",
+    title: "Agricultural Land for Sale in Gandhinagar – Dashela, Jhakhora & Dhanap",
     h1: "Agricultural Land for Sale in Gandhinagar",
-    intro: "Compare current agricultural land listings in Gandhinagar district, including Dhanap and nearby villages. Check the exact village, land records, access and permitted use before arranging a visit.",
+    intro: "Browse Gandhinagar farmland around Dashela, Jhakhora and Dhanap. Compare listed parcel sizes and asking prices below, then request a site visit.",
     verified: true,
   },
   {

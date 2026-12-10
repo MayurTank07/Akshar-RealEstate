@@ -1,3 +1,9 @@
+import { visitLink } from "../src/utils/saleInventory.js";
+import { propertyHeroImage, propertyImageAlt } from "../src/utils/imageSeo.js";
+import { campaignKeys, campaignSuffix } from "../src/utils/campaignParams.js";
+import { reconcilePublicLandType, sanitizePublicProperty } from "../src/utils/propertyData.js";
+import { unavailable } from "../src/utils/unavailable.js";
+import { pathToFileURL } from "node:url";
 import fs from "node:fs";
 import path from "node:path";
 import { getBhkIntentPage, getPropertyCityLocalityPage, getPropertyTypeIntentPage, getSaleLandingPage, slugifyLocation } from "../src/config/locationLandingPages.js";
@@ -62,26 +68,30 @@ function canonicalUrl(slug, property = {}) {
 }
 
 async function fetchPropertyById(id) {
-  const response = await fetch(`${API_BASE_URL}/public/properties/${encodeURIComponent(id)}`);
+  const response = await fetch(`${API_BASE_URL}/public/properties/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(12000) });
   if (response.status === 410) return { removed: true, status: 410 };
-  if (!response.ok) return { property: null, status: response.status };
+  if (response.status === 404) return { property: null, status: 404 };
+  if (!response.ok) throw new Error("Property lookup unavailable");
   const body = await response.json();
-  return { property: body?.data || null, status: response.status };
+  if (!body?.data?.slug) throw new Error("Incomplete property response");
+  return { property: reconcilePublicLandType(body.data), status: response.status };
 }
 
 async function fetchPropertyBySlug(slug) {
-  const response = await fetch(`${API_BASE_URL}/public/properties/slug/${encodeURIComponent(slug)}`);
+  const response = await fetch(`${API_BASE_URL}/public/properties/slug/${encodeURIComponent(slug)}`, { signal: AbortSignal.timeout(12000) });
   if (response.status === 410) return { removed: true, status: 410 };
-  if (!response.ok) return { property: null, status: response.status };
+  if (response.status === 404) return { property: null, status: 404 };
+  if (!response.ok) throw new Error("Property lookup unavailable");
   const body = await response.json();
-  return { property: body?.data || null, status: response.status };
+  if (!body?.data?.slug) throw new Error("Incomplete property response");
+  return { property: reconcilePublicLandType(body.data), status: response.status };
 }
 
 async function currentPrioritySlugForLegacy(legacySlug) {
   const code = LEGACY_PRIORITY_SLUG_CODES[legacySlug];
   if (!code) return "";
-  const response = await fetch(`${API_BASE_URL}/public/properties?limit=100&page=1`);
-  if (!response.ok) return "";
+  const response = await fetch(`${API_BASE_URL}/public/properties?limit=100&page=1`, { signal: AbortSignal.timeout(12000) });
+  if (!response.ok) throw new Error("Legacy lookup unavailable");
   const body = await response.json();
   const property = (Array.isArray(body?.data) ? body.data : []).find((item) => item.propertyCode === code);
   return property?.status === "active" && property.isIndexable !== false && !property.deletedAt ? property.slug || "" : "";
@@ -92,7 +102,7 @@ async function fetchPublicProperties(params = {}) {
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== "") search.set(key, value);
   });
-  const response = await fetch(`${API_BASE_URL}/public/properties?${search.toString()}`);
+  const response = await fetch(`${API_BASE_URL}/public/properties?${search.toString()}`, { signal: AbortSignal.timeout(12000) });
   if (!response.ok) return [];
   const body = await response.json();
   return Array.isArray(body?.data) ? body.data : [];
@@ -103,7 +113,7 @@ async function fetchPublicBlogs(params = {}) {
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== "") search.set(key, value);
   });
-  const response = await fetch(`${API_BASE_URL}/public/blogs?${search.toString()}`);
+  const response = await fetch(`${API_BASE_URL}/public/blogs?${search.toString()}`, { signal: AbortSignal.timeout(12000) });
   if (!response.ok) return [];
   const body = await response.json();
   return Array.isArray(body?.data) ? body.data.filter(isEditoriallyIndexableBlog) : [];
@@ -167,7 +177,7 @@ function stripStaticSeo(html) {
 function replaceRoot(html, body) {
   const root = `<div id="root">${body}</div>`;
   if (/<div id="root">[\s\S]*?<\/div>\s*(?=<script|<noscript|<\/body>)/i.test(html)) {
-    return html.replace(/<div id="root">[\s\S]*?<\/div>\s*(?=<script|<noscript|<\/body>)/i, root);
+    return html.replace(/<div id="root">[\s\S]*?<\/div>\s*(?=<script|<noscript|<\/body>)/i, () => root);
   }
   return html.replace("</body>", `${root}</body>`);
 }
@@ -202,14 +212,21 @@ function buildPropertyMeta(property, slug) {
   ].filter(Boolean).join("\n    ");
 }
 
-function injectPropertyMeta(html, property, slug, related = {}) {
+const rendererFile = path.join(process.cwd(), "dist-ssr", "property.js");
+const renderer = fs.existsSync(rendererFile) ? import(pathToFileURL(rendererFile).href) : null;
+
+async function injectPropertyMeta(html, property, slug) {
   const meta = buildPropertyMeta(property, slug);
   const withoutTitle = stripStaticSeo(html).replace(/<html([^>]*)>/i, '<html lang="en-IN">');
   const withMeta = withoutTitle.includes("</head>")
     ? withoutTitle.replace("</head>", `    ${meta}\n  </head>`)
     : `${meta}\n${withoutTitle}`;
-  const initialPage = buildInitialPropertyPage(property, related);
-  return replaceRoot(withMeta, initialPage);
+  const publicProperty = sanitizePublicProperty(property);
+  const initialPage = renderer
+    ? (await renderer).renderProperty(publicProperty, buildInitialPropertyPage(property, true))
+    : buildInitialPropertyPage(property);
+  const seed = JSON.stringify(publicProperty).replace(/</g, "\\u003c");
+  return replaceRoot(withMeta.replace("</head>", () => `<script type="application/json" id="initial-property">${seed}</script></head>`), initialPage);
 }
 
 function jsonLdScript(data, id) {
@@ -309,14 +326,6 @@ function propertyImages(property) {
   const urls = Array.from(new Set([property.image, ...(property.gallery || []), ...(property.images || [])].filter(Boolean)));
   const safeUrls = urls.length ? urls : [PROPERTY_IMAGE_FALLBACK];
   return safeUrls.map((url, index) => ({ url, alt: propertyImageAlt(property, index) }));
-}
-
-function propertyImageAlt(property, index = 0) {
-  const savedAlt = property.imageAltTexts?.[index];
-  const repeatedAlt = savedAlt && property.imageAltTexts?.filter((item) => item === savedAlt).length > 1;
-  if (savedAlt && !repeatedAlt) return savedAlt;
-  const views = ["Exterior view", "Living room", "Bedroom", "Kitchen", "Balcony", "Interior view", "Entrance view", "Floor plan"];
-  return `${views[index % views.length]} of ${propertyKind(property).toLowerCase()} in ${propertyLocation(property) || "Gujarat"}`;
 }
 
 function formatDate(value) {
@@ -576,12 +585,24 @@ function buildInternalLinks(property, related = {}) {
   };
 }
 
-function buildInitialPropertyPage(property, related = {}) {
+function relatedSections(property, related) {
+  const links = buildInternalLinks(property, related);
+  return `
+        ${section("Similar Properties", linkList(links.similar) || "<p>Similar active properties will appear here as inventory updates.</p>")}
+        ${section("Properties in the Same Location", linkList(links.sameLocation) || "<p>More active properties in this location will appear here as inventory updates.</p>")}
+        ${section("Same BHK Properties", linkList(links.sameBhk) || "<p>Same BHK active properties will appear here as inventory updates.</p>")}
+        ${section("Same Property Type", linkList(links.similar) || "<p>Same property type listings will appear here as inventory updates.</p>")}
+        ${section("Similar Price Range", linkList(links.similarPrice) || "<p>Similar price range listings will appear here as inventory updates.</p>")}
+        ${section("Related Property Guides", linkList(links.relatedBlogs) || "<p>Related Akshar Estate property guides will appear here after editorial review.</p>")}
+  `;
+}
+
+function buildInitialPropertyPage(property, factsOnly = false) {
   const title = propertyPageTitle(property);
   const description = publicDescription(property);
   const images = propertyImages(property);
   const broker = property.broker || {};
-  const links = buildInternalLinks(property, related);
+  const links = buildInternalLinks(property, {});
   const status = property.propertyStatus || lifecycleLabel(property);
   const lifecycle = lifecycleStatus(property);
   const lifecycleNotice = isClosedLifecycleStatus(lifecycle)
@@ -617,7 +638,7 @@ function buildInitialPropertyPage(property, related = {}) {
       ])}`)
     : "";
 
-  return `
+  const intro = `
     <main class="akshar-property-seo" style="max-width:1120px;margin:0 auto;padding:32px 20px;font-family:Arial,sans-serif;line-height:1.6;color:#0f172a">
       <nav aria-label="Breadcrumb" style="font-size:14px;margin-bottom:16px">
         ${links.breadcrumbs.map((item, index) => `${index ? " / " : ""}<a href="${escapeHtml(item.href)}">${escapeHtml(item.label)}</a>`).join("")}
@@ -629,7 +650,9 @@ function buildInitialPropertyPage(property, related = {}) {
           <p>${escapeHtml(propertyLocation(property))}</p>
         </header>
         ${lifecycleNotice}
-        ${images.length ? `<figure><img ${imageAttributes(images[0], { width: 1600, height: 1000, widths: [640, 960, 1280, 1600], sizes: "(max-width: 768px) 100vw, 1120px", loading: "eager", fetchPriority: "high" })} style="width:100%;height:auto;border-radius:12px" /><figcaption>${escapeHtml(images[0].alt)}</figcaption></figure>` : ""}
+        ${images.length ? `<figure><img ${imageAttributes(images[0], { ...propertyHeroImage, loading: "eager", fetchPriority: "high" })} style="width:100%;height:auto;border-radius:12px" /><figcaption>${escapeHtml(images[0].alt)}</figcaption></figure>` : ""}
+  `;
+  return `${factsOnly ? '<article class="wf-container py-6">' : intro}
         ${section("Property Overview", `<p>${escapeHtml(description)}</p>${listingFacts}`)}
         ${prioritySeo ? section("Quick Answer", `<p><strong>${escapeHtml(prioritySeo.answer)}</strong></p>`) : ""}
         ${plotDetails}
@@ -654,17 +677,12 @@ function buildInitialPropertyPage(property, related = {}) {
           ["Phone", broker.phone || "Available after assignment"],
           ["Company", broker.companyName || "Akshar Estate The Property Hub"],
         ]))}
-        ${section("Contact This Property", `<p><a href="${escapeHtml(broker.phone ? `tel:${String(broker.phone).replace(/[^\d+]/g, "")}` : "/contact")}">Call Akshar Estate about this property</a></p><p><a href="${escapeHtml(broker.whatsapp ? `https://wa.me/${String(broker.whatsapp).replace(/[^\d]/g, "")}` : "/contact")}">Send a WhatsApp enquiry for this property</a></p>`)}
-        ${section("Similar Properties", linkList(links.similar) || "<p>Similar active properties will appear here as inventory updates.</p>")}
-        ${section("Properties in the Same Location", linkList(links.sameLocation) || "<p>More active properties in this location will appear here as inventory updates.</p>")}
-        ${section("Same BHK Properties", linkList(links.sameBhk) || "<p>Same BHK active properties will appear here as inventory updates.</p>")}
-        ${section("Same Property Type", linkList(links.similar) || "<p>Same property type listings will appear here as inventory updates.</p>")}
-        ${section("Similar Price Range", linkList(links.similarPrice) || "<p>Similar price range listings will appear here as inventory updates.</p>")}
-        ${section("Related Property Guides", linkList(links.relatedBlogs) || "<p>Related Akshar Estate property guides will appear here after editorial review.</p>")}
+        ${section("Contact This Property", `<p><a href="${escapeHtml(broker.phone ? `tel:${String(broker.phone).replace(/[^\d+]/g, "")}` : "/contact")}">Call Akshar Estate about this property</a></p><p><a href="${escapeHtml(visitLink(property))}">Request a visit</a></p>`)}
+        <!--related-property-links-->
         ${section("Internal Links", linkList(links.core))}
         ${images.length > 1 ? section("Property Images", `<ul>${images.slice(1).map((image) => `<li><img ${imageAttributes(image, { width: 320, height: 220, widths: [160, 240, 320], sizes: "240px" })} style="max-width:240px;height:auto" /></li>`).join("")}</ul>`) : ""}
       </article>
-    </main>`;
+    ${factsOnly ? "" : "</main>"}`;
 }
 
 function redirect(res, location) {
@@ -702,7 +720,7 @@ export default async function handler(req, res) {
     }
 
     const hasTrailingSlash = url.pathname.endsWith("/") || firstQueryValue(req.query?.slash) === "1";
-    const extraQueryKeys = [...url.searchParams.keys()].filter((key) => !["key", "slash"].includes(key));
+    const extraQueryKeys = [...url.searchParams.keys()].filter((key) => !["key", "slash"].includes(key) && !campaignKeys.has(key));
     const hasQueryNoise = extraQueryKeys.length > 0;
 
     if (OBJECT_ID_RE.test(decodedKey)) {
@@ -716,7 +734,7 @@ export default async function handler(req, res) {
         notFound(res);
         return;
       }
-      redirect(res, canonicalPath(property.slug));
+      redirect(res, canonicalPath(property.slug) + campaignSuffix(url));
       return;
     }
 
@@ -730,7 +748,7 @@ export default async function handler(req, res) {
     if (!property?.slug) {
       const currentSlug = await currentPrioritySlugForLegacy(normalizedSlug);
       if (currentSlug) {
-        redirect(res, canonicalPath(currentSlug));
+        redirect(res, canonicalPath(currentSlug) + campaignSuffix(url));
         return;
       }
       notFound(res);
@@ -738,18 +756,22 @@ export default async function handler(req, res) {
     }
 
     if (decodedKey !== property.slug || hasTrailingSlash || hasQueryNoise) {
-      redirect(res, canonicalPath(property.slug));
+      redirect(res, canonicalPath(property.slug) + campaignSuffix(url));
       return;
     }
 
-    const related = await fetchRelatedProperties(property);
-    const html = injectPropertyMeta(readIndexHtml(), property, property.slug, related);
+    const html = await injectPropertyMeta(readIndexHtml(), property, property.slug);
+    const [primary, footer] = html.split("<!--related-property-links-->");
     res.statusCode = 200;
     res.setHeader("Content-Type", "text/html; charset=utf-8");
-    res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
-    res.end(html);
+    res.setHeader("Cache-Control", "public, max-age=0, s-maxage=60, stale-while-revalidate=30");
+    // Send the property and its hero image while related listings are fetched.
+    if (res.write) res.write(primary);
+    const related = await fetchRelatedProperties(property).catch(() => ({}));
+    const ending = relatedSections(property, related) + footer;
+    res.end(res.write ? ending : primary + ending);
   } catch (error) {
     console.error("Property route handler failed", error);
-    notFound(res);
+    unavailable(res);
   }
 }

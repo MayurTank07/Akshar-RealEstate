@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
-  Check, Copy, MapPin, MessageCircle, Phone, ChevronRight, ShieldCheck, Share2, X
+  Check, Copy, MapPin, MessageCircle, Phone, ChevronRight, Share2, X
 } from 'lucide-react';
 
 import Navbar from '../components/PricingNavbar';
 import { formatINR } from '../utils/currency';
 import { supportsRooms } from '../utils/propertyTypeRules';
 import useAuth from '../contexts/useAuth';
-import { PROPERTY_IMAGE_FALLBACK, propertyImageAlt, responsiveImageProps } from '../utils/imageSeo';
+import { PROPERTY_IMAGE_FALLBACK, propertyHeroImage, propertyImageAlt, responsiveImageProps } from '../utils/imageSeo';
 import { trackPropertyEvent } from '../utils/analytics';
 import { generateWhatsAppShareLink, propertyWhatsAppShareMessage } from '../utils/whatsapp';
 import { priorityPropertySeo } from '../config/priorityPropertySeo';
@@ -73,7 +73,7 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
     onWhatsAppEnquiry?.();
   };
 
-  const shareUrl = `${window.location.origin}/property/${property?.slug || property?._id || ""}`;
+  const shareUrl = `${typeof window === "undefined" ? "https://www.aksharestate.in" : window.location.origin}/property/${property?.slug || property?._id || ""}`;
   const shareMessage = propertyWhatsAppShareMessage(property, { url: shareUrl });
   const whatsappShareLink = generateWhatsAppShareLink(shareMessage);
 
@@ -147,7 +147,7 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
   const heading = priorityPropertySeo(property)?.heading || `${headingType} for ${headingAction} in ${headingPlace}`;
   const propertyStatus = lifecycleLabel(property);
   const lifecycleStatus = String(property?.status || "").trim().toLowerCase();
-  const investmentMetric = property?.roi || (property?.isPreLeased ? "Pre-Leased" : "Verified");
+  const investmentMetric = property?.roi || (property?.isPreLeased ? "Pre-Leased" : property?.propertyCode);
   const callAvailable = Boolean(telHref(property?.broker?.phone));
 
   return (
@@ -160,7 +160,7 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
             <nav className="flex items-center space-x-2 text-xs text-gray-500 mb-2">
               <span>Home</span> <ChevronRight size={12} />
               <span>Properties</span> <ChevronRight size={12} />
-              <span className="text-gray-400">{title}</span>
+              <span className="text-gray-600">{title}</span>
             </nav>
             <h1 className="text-3xl font-extrabold text-slate-950 sm:text-4xl">{heading}</h1>
             <p className="mt-1 text-sm font-semibold text-blue-600">Akshar Estate The Property HUB listing</p>
@@ -181,10 +181,10 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
                 type="button"
                 onClick={handleWhatsApp}
                 disabled={!whatsappAvailable}
-                title={whatsappAvailable ? "Enquire on WhatsApp" : "WhatsApp number is not available for this property"}
-                className="wf-btn w-full bg-[#25D366] text-white hover:bg-[#1ebe5d] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 md:w-auto"
+                title={whatsappAvailable ? "Request a visit" : "WhatsApp number is not available for this property"}
+                className="wf-btn w-full bg-emerald-700 text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 md:w-auto"
               >
-                <MessageCircle size={18} /> WhatsApp
+                <MessageCircle size={18} /> Request a visit
               </button>
               <div className="relative">
                 <button
@@ -208,7 +208,7 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
                       </button>
                     </div>
                     <div className="mt-4 grid gap-2">
-                      <button type="button" onClick={handleWhatsAppShare} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#1ebe5d]">
+                      <button type="button" onClick={handleWhatsAppShare} className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-800">
                         <MessageCircle size={17} /> Share on WhatsApp
                       </button>
                       <button type="button" onClick={handleNativeShare} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50">
@@ -226,7 +226,7 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
                 onClick={handleCall}
                 disabled={!callAvailable}
                 title={callAvailable ? "Call assigned supervisor" : "Calling number is not available for this property"}
-                className="wf-btn w-full bg-emerald-600 text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 md:w-auto"
+                className="wf-btn w-full bg-emerald-700 text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 md:w-auto"
               >
                 <Phone size={18} /> Call Now
               </button>
@@ -239,22 +239,17 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
             <img
               {...responsiveImageProps(activeImage, {
                 alt: propertyImageAlt(property, selectedImage),
-                width: 1600,
-                height: 1000,
-                widths: [640, 960, 1280, 1600],
-                sizes: "(max-width: 768px) 100vw, 1184px",
+                ...propertyHeroImage,
                 loading: selectedImage === 0 ? "eager" : "lazy",
                 fetchPriority: selectedImage === 0 ? "high" : "auto",
                 className: "h-full w-full object-cover",
               })}
             />
-            <div className="absolute bottom-6 right-6 bg-white/90 backdrop-blur px-4 py-2 rounded-full text-xs font-bold flex items-center gap-2">
-                <ShieldCheck size={14} className="text-blue-600"/> Verified Listing
-            </div>
+
           </div>
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-6 sm:gap-4">
             {galleryImages.slice(0, 6).map((img, idx) => (
-              <div 
+              <button type="button" aria-label={`Show photo ${idx + 1}`} aria-pressed={selectedImage === idx}
                 key={idx} 
                 onClick={() => {
                   setSelectedImage(idx);
@@ -272,7 +267,7 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
                     className: "h-full w-full object-cover",
                   })}
                 />
-              </div>
+              </button>
             ))}
           </div>
         </div>
@@ -300,7 +295,7 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
               </div>
               <div className="sm:border-r">
                 <p className="text-lg font-bold">{investmentMetric}</p>
-                <p className="text-gray-500 text-sm">{property?.roi ? "ROI" : "Listing"}</p>
+                <p className="text-gray-500 text-sm">{property?.roi ? "ROI" : property?.isPreLeased ? "Listing" : "Property code"}</p>
               </div>
               <div>
                 <p className="text-lg font-bold">{area}</p>

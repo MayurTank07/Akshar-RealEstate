@@ -92,17 +92,17 @@ export default function PropertyTypes() {
             {/* Mobile Navigation */}
             <div className="flex justify-center gap-3 mt-6">
               <button
-                onClick={() => scroll("left")}
+                aria-label="Previous property type" onClick={() => scroll("left")}
                 disabled={activeIndex === 0}
-                className={`w-10 h-10 border rounded-full flex items-center justify-center transition-all
+                className={`w-11 h-11 border rounded-full flex items-center justify-center transition-all
                   ${activeIndex === 0 ? "border-gray-200 text-gray-300 cursor-not-allowed" : "border-gray-400 text-gray-600 hover:bg-white shadow-sm"}`}
               >
                 ←
               </button>
               <button
-                onClick={() => scroll("right")}
+                aria-label="Next property type" onClick={() => scroll("right")}
                 disabled={activeIndex === types.length - 1}
-                className={`w-10 h-10 border-2 rounded-full flex items-center justify-center transition-all
+                className={`w-11 h-11 border-2 rounded-full flex items-center justify-center transition-all
                   ${activeIndex === types.length - 1 ? "border-gray-200 text-gray-300 cursor-not-allowed" : "border-blue-600 text-blue-600 hover:bg-blue-600 hover:text-white shadow-md shadow-blue-100"}`}
               >
                 →
@@ -111,14 +111,14 @@ export default function PropertyTypes() {
 
             {/* Mobile Dots */}
             <div className="flex justify-center gap-2 mt-4">
-              {types.map((_, i) => (
+              {types.map((item, i) => (
                 <button
                   key={i}
                   onClick={() => setActiveIndex(i)}
-                  className={`w-2 h-2 rounded-full transition-all ${
-                    activeIndex === i ? "bg-blue-600 w-6" : "bg-gray-300"
-                  }`}
-                />
+                  aria-label={`Show ${item.title}`}
+                  aria-current={activeIndex === i}
+                  className="grid min-h-11 min-w-6 flex-1 place-items-center"
+                ><span className={`h-2 rounded-full ${activeIndex === i ? "w-5 bg-blue-600" : "w-2 bg-gray-500"}`} /></button>
               ))}
             </div>
           </div>
@@ -178,7 +178,7 @@ export default function PropertyTypes() {
         {/* Desktop Navigation Arrows - Hidden on mobile */}
         <div className="hidden md:flex justify-center gap-4 mt-8">
           <button
-            onClick={() => scroll("left")}
+            aria-label="Previous property type" onClick={() => scroll("left")}
             disabled={activeIndex === 0}
             className={`w-12 h-12 border rounded-full flex items-center justify-center transition-all
               ${activeIndex === 0 ? "border-gray-200 text-gray-300 cursor-not-allowed" : "border-gray-400 text-gray-600 hover:bg-white shadow-sm"}`}
@@ -186,7 +186,7 @@ export default function PropertyTypes() {
             ←
           </button>
           <button
-            onClick={() => scroll("right")}
+            aria-label="Next property type" onClick={() => scroll("right")}
             disabled={activeIndex === types.length - 1}
             className={`w-12 h-12 border-2 rounded-full flex items-center justify-center transition-all
               ${activeIndex === types.length - 1 ? "border-gray-200 text-gray-300 cursor-not-allowed" : "border-blue-600 text-blue-600 hover:bg-blue-600 hover:text-white shadow-md shadow-blue-100"}`}

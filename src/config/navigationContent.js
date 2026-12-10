@@ -32,12 +32,12 @@ export const defaultAboutContent = {
   ownerName: "Hitesh Patel",
   ownerPhoto: "",
   ownerDesignation: "Founder, Akshar Estate The Property HUB",
-  ownerBio: "Hitesh Patel leads Akshar Estate The Property HUB with a practical, client-first approach built around verified opportunities, clear advice, and long-term property value across Gujarat.",
+  ownerBio: "Hitesh Patel leads Akshar Estate The Property HUB with a practical, client-first approach to local property guidance across Gujarat.",
   ownerQuote: "Our goal is simple — to make real estate decisions smarter, faster, and more profitable for our clients.",
   visionTitle: "Our Vision",
   visionContent: "To become a trusted name in real estate by delivering honest guidance and long-term value.",
   missionTitle: "Our Mission",
-  missionContent: "Help every buyer, seller, renter, and investor make confident property decisions with verified options, clear advice, and complete support.",
+  missionContent: "Help buyers, sellers, renters and investors make informed property decisions with clear advice and support.",
   storyTitle: "Company Story",
   storyContent: "Akshar Estate The Property HUB was built to bring sharper local knowledge, reliable listings, and transparent guidance to Gujarat real estate.",
   stats: [
@@ -49,7 +49,7 @@ export const defaultAboutContent = {
     { title: "Market Expertise", desc: "Strong understanding of local trends and high-growth opportunities." },
     { title: "Personalized Service", desc: "Every client receives tailored property solutions unique to their needs." },
     { title: "End-to-End Support", desc: "From the initial property search to the final legal deal closure." },
-    { title: "Strong Network", desc: "Exclusive access to verified listings and premium off-market properties." },
+    { title: "Local Network", desc: "Property options across Gandhinagar, Ahmedabad and nearby areas." },
     { title: "Results Driven", desc: "Our goal is to make decisions smarter, faster, and more profitable." },
   ],
   seoTitle: "About Akshar Estate The Property HUB",
@@ -58,12 +58,12 @@ export const defaultAboutContent = {
 
 export const defaultContactContent = {
   title: "Let’s discuss your next property move.",
-  subtitle: "Share your requirement and our team will help with verified options across Gujarat.",
+  subtitle: "Share your requirement and our team will help you explore property options across Gujarat.",
   phone: "+91 9998040233",
   secondaryPhone: "",
   email: "aksharestate2006@gmail.com",
   address: "4/1, 4th Floor, B K Complex, Plot No. 319, Behind Kotak Mahindra Bank, Opposite Canara Bank, GH Road, Sector 16, Gandhinagar, Gujarat 382016, India",
-  footerDescription: "Your trusted Gujarat partner for verified Residential, commercial and Industrial spaces, Agriculture Land, Residential Plots, Investment, ROI, Pre Launch, Barter Property and real estate guidance.",
+  footerDescription: "Property guidance for agricultural land, plots, homes and commercial spaces across Gujarat.",
   footerCopyright: "2026 Akshar Estate The Property HUB. All rights reserved.",
   whatsapp: "+91 9998040233",
   whatsappSettings: {

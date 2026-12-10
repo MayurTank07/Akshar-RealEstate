@@ -73,6 +73,8 @@ export default function BlogDetails() {
             <p className="mt-4 text-sm font-bold text-slate-500">
               {selectedBlog.author} {formatDate(selectedBlog.publishedAt) && `| ${formatDate(selectedBlog.publishedAt)}`}
             </p>
+            {selectedBlog.reviewedBy && selectedBlog.reviewedAt && <p>Reviewed by {selectedBlog.reviewedBy} · {formatDate(selectedBlog.reviewedAt)}</p>}
+            {selectedBlog.localEvidence && <p>{selectedBlog.localEvidence}</p>}
             {selectedBlog.excerpt && <p className="mt-5 text-lg font-semibold leading-8 text-slate-600">{selectedBlog.excerpt}</p>}
           </header>
           {selectedBlog.featuredImage && (

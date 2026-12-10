@@ -30,7 +30,7 @@ export default function EnquiryModal({ isOpen, onClose }) {
         onClick={onClose}
       />
       
-      <div className="relative h-[min(820px,calc(100vh-1.5rem))] w-full max-w-4xl overflow-hidden rounded-[1.6rem] bg-white shadow-2xl ring-1 ring-white/25 animate-in zoom-in duration-300 sm:h-[min(800px,calc(100vh-2.5rem))] sm:rounded-[2rem]">
+      <div className="relative max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-auto p-5 rounded-[1.6rem] bg-white shadow-2xl ring-1 ring-white/25 animate-in zoom-in duration-300 sm:p-7 sm:rounded-[2rem]">
         <button
           onClick={onClose}
           aria-label="Close enquiry form"

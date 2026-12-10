@@ -207,7 +207,7 @@ test("all nine priority listings have unique, indexable, answer-ready property p
     assert.match(page.body, /Frequently Asked Questions/, property.propertyCode);
     assert.match(page.body, /"@type":"FAQPage"/, property.propertyCode);
     assert.match(page.body, /"@type":"Offer"/, property.propertyCode);
-    assert.ok(page.body.includes(`<h1 style="font-size:32px;line-height:1.2;margin:0 0 12px">${priorityPropertySeo(property).heading}</h1>`), property.propertyCode);
+    assert.equal(page.body.match(/<h1[^>]*>(.*?)<\/h1>/)?.[1], priorityPropertySeo(property).heading, property.propertyCode);
     const title = page.body.match(/<title>(.*?)<\/title>/)?.[1];
     assert.ok(title, property.propertyCode);
     titles.add(title);
@@ -218,4 +218,30 @@ test("all nine priority listings have unique, indexable, answer-ready property p
   assert.equal(sitemap.status, 200);
   for (const property of priorityListings) assert.match(sitemap.body, new RegExp(property.slug), property.propertyCode);
   assert.doesNotMatch(sitemap.body, /inactive-test-listing-9999/);
+});
+
+test("temporary errors are retryable and confirmed lifecycle outcomes are retained", async (t) => {
+  const upstream = t.mock.method(globalThis, "fetch");
+  for (const status of [404, 410, 500, 429]) {
+    upstream.mock.mockImplementation(async () => new Response(null, { status }));
+    const page = await render(propertyRoute, "/property/test-record");
+    assert.equal(page.status, [404, 410].includes(status) ? status : 503);
+    if (page.status === 503) assert.equal(page.headers["Cache-Control"], "no-store");
+  }
+  upstream.mock.mockImplementation(async () => { throw new DOMException("Timed out", "TimeoutError"); });
+  assert.equal((await render(propertyRoute, "/property/test-record")).status, 503);
+});
+
+test("a failed second inventory page cannot become a successful sitemap or collection", async (t) => {
+  t.mock.method(globalThis, "fetch", async (input) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("/blogs")) return Response.json({ data: [] });
+    if (url.searchParams.get("page") === "2") return new Response(null, { status: 502 });
+    return Response.json({ data: listings, pagination: { pages: 2 } });
+  });
+  for (const [handler, url] of [[saleLandingRoute, "/properties-for-sale/gandhinagar"], [sitemapRoute, "/sitemap-properties.xml"]]) {
+    const result = await render(handler, url);
+    assert.equal(result.status, 503);
+    assert.doesNotMatch(result.body, /<urlset|noindex/i);
+  }
 });

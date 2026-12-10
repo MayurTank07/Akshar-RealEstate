@@ -1,6 +1,7 @@
+import { propertyMatchesPage, isSaleProperty, readInventory, shortlistLocality, shortlistType } from "../utils/saleInventory";
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { MapPin, Bed, Bath, Maximize, Heart, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
+import { Search, SlidersHorizontal, X } from 'lucide-react';
 import IndianMoneyInput from "../components/IndianMoneyInput";
 import useAuth from "../contexts/useAuth";
 
@@ -10,7 +11,7 @@ import { formatINR, parseINRAmount } from "../utils/currency";
 import { parsePurchaseRoute } from "../utils/propertyRouting";
 import { normalizeProperty } from "../utils/propertyData";
 import { collectOptions, groupSearchResults, matchesAdvancedFilters, matchesPropertySearch, rankedPropertySearch, sortProperties } from "../utils/propertySearch";
-import { THUMBNAIL_IMAGE_FALLBACK, propertyImageAlt, propertyImageUrl, responsiveImageProps } from "../utils/imageSeo";
+import ListingCard from "../components/ListingCard";
 import { trackAnalyticsEvent } from "../utils/analytics";
 
 const emptyFilters = {
@@ -91,7 +92,12 @@ export default function PricingPage({ category, type, city: selectedCity, filter
   const routeIntent = parsePurchaseRoute(routeCategory, slug);
   const routeFilters = slug ? routeIntent.filters : {};
   const mergedFilters = { ...routeFilters, ...(filters || {}) };
-  const listings = useMemo(() => remoteListings.map((property) => normalizeProperty(property, "pricing")), [remoteListings]);
+  const listings = useMemo(() => {
+    const eligible = intentPage
+      ? remoteListings.filter((property) => isSaleProperty(property) && propertyMatchesPage(property, intentPage))
+      : remoteListings;
+    return eligible.map((property) => normalizeProperty(property, "pricing"));
+  }, [remoteListings, intentPage]);
   const masterOptions = useMemo(() => optionValues(publicOptions), [publicOptions]);
   const availableTypes = useMemo(
     () => uniqueSorted(collectOptions(listings, "type"), masterOptions.propertyTypes),
@@ -103,12 +109,8 @@ export default function PricingPage({ category, type, city: selectedCity, filter
   const [query, setQuery] = useState(mergedFilters.query || "");
   const [priceRange, setPriceRange] = useState(mergedFilters.priceRange || "Any");
   const [advancedFilters, setAdvancedFilters] = useState({ ...emptyFilters, ...(mergedFilters.advancedFilters || {}) });
-  const [activeCity, setActiveCity] = useState(
-    mergedFilters.activeCity ||
-    selectedCity ||
-    routeIntent.city ||
-    "All"
-  );
+  const initialCity = mergedFilters.activeCity || selectedCity || routeIntent.city || "All";
+  const [activeCity, setActiveCity] = useState(initialCity);
   const [searchType, setSearchType] = useState(
     mergedFilters.searchType ||
     category ||
@@ -119,7 +121,7 @@ export default function PricingPage({ category, type, city: selectedCity, filter
   const lastTrackedSearch = useRef("");
   const lastTrackedLocation = useRef(activeCity);
   const lastTrackedFilter = useRef("");
-  const filterTypes = ["All", ...availableTypes];
+  const filterTypes = ["All", ...(intentPage ? uniqueSorted(collectOptions(listings, "type")) : availableTypes)];
   const dynamicOptions = useMemo(() => ({
     areaWise: uniqueSorted(collectOptions(listings, "areaWise"), masterOptions.locations),
     propertyType: uniqueSorted(availableTypes, masterOptions.propertyTypes),
@@ -133,11 +135,10 @@ export default function PricingPage({ category, type, city: selectedCity, filter
 
   useEffect(() => {
     let active = true;
-    publicApi
-      .properties({ limit: 100, sort: "createdAt", order: "desc" })
+    readInventory((page) => publicApi.properties({ limit: 100, page, sort: "createdAt", order: "desc" }))
       .then((response) => {
         if (!active) return;
-        setRemoteListings(response.data || []);
+        setRemoteListings(response);
         setListingsError("");
       })
       .catch((err) => {
@@ -181,19 +182,10 @@ export default function PricingPage({ category, type, city: selectedCity, filter
     const dealMode = queryDealMode(query, searchType);
 
     const nextListings = listings.filter((item) => {
-      if (intentPage?.kind === "property-type") {
-        const itemType = String(item.type || item.propertyType || "").toLowerCase();
-        const typeMatches = intentPage.typeMatchers.some((matcher) => itemType.includes(String(matcher).toLowerCase()));
-        const placeMatches = intentPage.cityWide
-          ? String(item.city || "").toLowerCase() === intentPage.city.toLowerCase()
-          : String(item.location || "").toLowerCase().includes(intentPage.locationName.toLowerCase());
-        const ambiguousPlot = intentPage.prefix === "plots-for-sale" && /agricult|farm/i.test(`${item.category || ""} ${item.title || ""}`);
-        if (!typeMatches || !placeMatches || ambiguousPlot || intentPage.bhk && Number(item.bhk || item.beds || 0) !== intentPage.bhk) return false;
-      }
       const matchesType = activeType === "All" || String(item.type || "").toLowerCase() === String(activeType || "").toLowerCase();
       const itemCity = String(item.city || item.location || "");
       const itemLocation = String(item.location || "");
-      const matchesCity = activeCity === "All" || !activeCity || itemCity.toLowerCase().includes(activeCity.toLowerCase()) || itemLocation.toLowerCase().includes(activeCity.toLowerCase());
+      const matchesCity = (intentPage && activeCity === initialCity) || activeCity === "All" || !activeCity || itemCity.toLowerCase().includes(activeCity.toLowerCase()) || itemLocation.toLowerCase().includes(activeCity.toLowerCase());
       const matchesDealType = newProjectOnly || matchesDealMode(item, dealMode, query);
       const matchesNewProject = !newProjectOnly || Boolean(item.isNewProject);
       const matchesQuery = query.trim() ? true : matchesPropertySearch(item, normalizedQuery);
@@ -215,7 +207,7 @@ export default function PricingPage({ category, type, city: selectedCity, filter
     });
     if (query.trim()) return rankedPropertySearch(nextListings, query);
     return sortProperties(nextListings, "latest").map((p, i) => ({ property: p, rank: 0, index: i }));
-  }, [activeCity, activeType, advancedFilters, intentPage, listings, newProjectOnly, priceRange, query, searchType]);
+  }, [activeCity, initialCity, activeType, advancedFilters, intentPage, listings, newProjectOnly, priceRange, query, searchType]);
 
   const filteredListings = useMemo(() => rankedItems.map((r) => r.property), [rankedItems]);
   const groupedResults = useMemo(() => (query.trim() ? groupSearchResults(rankedItems, query) : null), [rankedItems, query]);
@@ -234,7 +226,7 @@ export default function PricingPage({ category, type, city: selectedCity, filter
         location: activeCity === "All" ? "" : activeCity,
         propertyType: activeType === "All" ? "" : activeType,
         listingType: searchType,
-        metadata: { query: safeQuery, searchType, resultCount: filteredListings.length },
+        metadata: { searchType, resultCount: filteredListings.length },
       });
     }, 800);
     return () => window.clearTimeout(timer);
@@ -276,11 +268,7 @@ export default function PricingPage({ category, type, city: selectedCity, filter
     });
   }, [activeCity, activeType, advancedFilters, filteredListings.length, priceRange, searchType]);
 
-  const handlePropertyClick = (item) => {
-    const dbId = /^[a-f\d]{24}$/i.test(item?._id || "") ? item._id : null;
-    const routeKey = item?.slug || dbId;
-    navigate(routeKey ? `/property/${routeKey}` : "/properties", { state: { property: item } });
-  };
+
 
   const handleSaveClick = (item) => {
     const property = { ...item, source: "pricing" };
@@ -327,7 +315,6 @@ export default function PricingPage({ category, type, city: selectedCity, filter
         onCategoryChange={setSearchType}
         onCityChange={setActiveCity}
         onQueryChange={setQuery}
-        onToggleFilters={() => setFiltersOpen((current) => !current)}
         properties={listings}
       />
 
@@ -335,8 +322,8 @@ export default function PricingPage({ category, type, city: selectedCity, filter
 
       <main className="wf-container py-8 xl:w-[calc(100%-3rem)] xl:max-w-[96rem]">
 
-        <div className="mb-6 flex gap-3 overflow-x-auto pb-2 wf-scrollbar-none">
-          <button
+        {(!intentPage || filterTypes.length > 2) && <div className="mb-6 hidden gap-3 overflow-x-auto pb-2 wf-scrollbar-none sm:flex">
+          {!intentPage && <button
             onClick={() => {
               setActiveType("All");
               setActiveCity("All");
@@ -345,7 +332,7 @@ export default function PricingPage({ category, type, city: selectedCity, filter
             type="button"
           >
             View All Properties
-          </button>
+          </button>}
           {filterTypes.map((type) => (
             <button
               key={type}
@@ -359,15 +346,15 @@ export default function PricingPage({ category, type, city: selectedCity, filter
               {type}
             </button>
           ))}
-        </div>
+        </div>}
 
-        <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between xl:hidden">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 xl:hidden">
           <p className="text-sm font-extrabold text-slate-700">
-            {filteredListings.length} Properties Found
+            {listingsLoading ? "Loading properties…" : `${filteredListings.length} Properties Found`}
           </p>
           <div className="flex gap-2">
             <button type="button" onClick={() => setFiltersOpen(true)} className="wf-btn wf-btn-secondary flex-1 sm:flex-none">
-              <SlidersHorizontal size={16} /> Advanced Filters
+              <SlidersHorizontal size={16} /> Filters
             </button>
             {hasFilters && (
               <button type="button" onClick={resetFilters} className="wf-btn wf-btn-secondary flex-1 sm:flex-none">
@@ -399,7 +386,7 @@ export default function PricingPage({ category, type, city: selectedCity, filter
             loading={listingsLoading}
             error={listingsError}
             query={query}
-            handlePropertyClick={handlePropertyClick}
+            intentPage={intentPage}
             handleSaveClick={handleSaveClick}
             isPropertySaved={isPropertySaved}
             resetFilters={resetFilters}
@@ -430,7 +417,7 @@ export default function PricingPage({ category, type, city: selectedCity, filter
               loading={listingsLoading}
               error={listingsError}
               query={query}
-              handlePropertyClick={handlePropertyClick}
+              intentPage={intentPage}
               handleSaveClick={handleSaveClick}
               isPropertySaved={isPropertySaved}
               resetFilters={resetFilters}
@@ -440,6 +427,21 @@ export default function PricingPage({ category, type, city: selectedCity, filter
           </div>
         </div>
       </main>
+
+      {filteredListings.length > 1 && (intentPage?.path === "/agricultural-land-for-sale/gandhinagar" || intentPage?.path === "/properties-for-sale/gandhinagar/palaj") && (
+        <section className="mx-auto max-w-7xl overflow-x-auto px-4 py-6 sm:px-6">
+          <h2 className="mb-3 text-xl font-bold">Compare listings in {intentPage.name}</h2>
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-100"><tr>{["Property", "Listed area", "Asking price", "Listed road access"].map((heading) => <th key={heading} scope="col" className="p-3">{heading}</th>)}</tr></thead>
+            <tbody>{filteredListings.map((item) => <tr key={item.slug} className="border-b">
+              <th scope="row" className="p-3"><Link className="text-blue-700 underline" to={`/property/${item.slug}`}>{shortlistLocality(item)} · {shortlistType(item)}</Link></th>
+              <td className="p-3">{item.area || "—"}</td>
+              <td className="p-3">{formatINR(item.priceAmount || item.price)} {/per/i.test(item.priceUnit || "") && item.priceUnit}</td>
+              <td className="p-3">{item.roadAccess || "—"}</td>
+            </tr>)}</tbody>
+          </table>
+        </section>
+      )}
     </div>
   );
 }
@@ -522,83 +524,13 @@ function FilterSection({ children, title }) {
   );
 }
 
-function PropertyResults({ activeCity, activeType, desktop = false, filteredListings, groupedResults, loading = false, error = "", query, handlePropertyClick, handleSaveClick, isPropertySaved, resetFilters, searchType, pageTitle = "" }) {
+function PropertyResults({ activeCity, activeType, desktop = false, filteredListings, groupedResults, loading = false, error = "", query, intentPage, handleSaveClick, isPropertySaved, resetFilters, searchType, pageTitle = "" }) {
   const hasQuery = Boolean(query?.trim());
   const newProjectMode = searchType === "New Projects";
 
   function renderCard(item) {
-    const saved = isPropertySaved({ ...item, source: "pricing" });
-    const badgeLabel = item.isNewProject ? "New Project" : item.badge;
-    const badgeColor = item.isNewProject ? "bg-blue-600" : item.badgeColor;
-    const openDetails = () => handlePropertyClick(item);
-    const handleCardKeyDown = (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        openDetails();
-      }
-    };
-    return (
-      <article
-        key={item._id || item.id}
-        role="link"
-        tabIndex={0}
-        onClick={openDetails}
-        onKeyDown={handleCardKeyDown}
-        aria-label={`View details for ${item.title}`}
-        className="cursor-pointer overflow-hidden rounded-[20px] border border-gray-100 bg-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 xl:flex xl:h-full xl:flex-col"
-      >
-        <div className="relative h-44 shrink-0">
-          <img
-            {...responsiveImageProps(propertyImageUrl(item, 0, THUMBNAIL_IMAGE_FALLBACK), {
-              alt: propertyImageAlt(item, 0),
-              width: 720,
-              height: 520,
-              widths: [360, 520, 720],
-              sizes: desktop ? "(min-width: 1536px) 320px, 50vw" : "(max-width: 768px) 100vw, 33vw",
-              className: "h-full w-full object-cover",
-            })}
-          />
-          <div className={`absolute left-3 top-3 ${badgeColor} rounded-md px-2 py-0.5 text-[9px] font-bold uppercase tracking-tight text-white`}>{badgeLabel}</div>
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              handleSaveClick(item);
-            }}
-            className={`absolute right-3 top-3 rounded-full bg-white p-2 shadow-sm transition hover:scale-105 ${saved ? "text-rose-500" : "text-gray-500 hover:text-rose-500"}`}
-            aria-label={saved ? "Remove from saved" : "Save property"}
-          >
-            <Heart className="h-4 w-4" fill={saved ? "currentColor" : "none"} />
-          </button>
-        </div>
-        <div className="p-5 xl:flex xl:flex-1 xl:flex-col">
-          <h3 className="mb-0.5 text-md font-bold text-gray-900 xl:line-clamp-2">{item.title}</h3>
-          <div className="mb-4 flex items-center text-[11px] text-gray-400"><MapPin className="mr-1 h-3 w-3" /> {item.location}</div>
-          <div className="mb-4 inline-flex w-fit rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-slate-500">{item.type}</div>
-          <div className="mb-6 flex justify-start gap-5 text-[11px] text-gray-500">
-            {Number(item.beds) > 0 && <div className="flex items-center gap-1"><Bed className="h-3.5 w-3.5" /> {item.beds}</div>}
-            {Number(item.baths) > 0 && <div className="flex items-center gap-1"><Bath className="h-3.5 w-3.5" /> {item.baths}</div>}
-            {(item.area || item.sqft) && <div className="flex min-w-0 items-center gap-1"><Maximize className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{item.area || `${item.sqft} sq.ft`}</span></div>}
-          </div>
-          <div className="flex items-end justify-between xl:mt-auto">
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-tighter text-gray-400">Price</div>
-              <div className="text-lg font-extrabold text-blue-600">{formatINR(item.priceAmount || item.price)}</div>
-            </div>
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                openDetails();
-              }}
-              className="flex items-center gap-1 text-[12px] font-bold text-blue-600 hover:underline"
-            >
-              Details <span className="text-[14px]">→</span>
-            </button>
-          </div>
-        </div>
-      </article>
-    );
+    return <ListingCard key={item.slug || item._id || item.id} property={item} desktop={desktop}
+      saved={isPropertySaved({ ...item, source: "pricing" })} onSave={() => handleSaveClick(item)} />;
   }
 
   function renderGroup(title, items, labelCls, badgeCls, subtitle) {
@@ -609,7 +541,7 @@ function PropertyResults({ activeCity, activeType, desktop = false, filteredList
           <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${badgeCls}`}>{items.length}</span>
           {subtitle && <span className="text-xs text-slate-400">&mdash; {subtitle}</span>}
         </div>
-        <div className={`grid grid-cols-1 gap-6 md:grid-cols-2 ${desktop ? "2xl:grid-cols-3" : "lg:grid-cols-3"}`}>
+        <div className={`grid grid-cols-1 gap-6 sm:grid-cols-2 ${desktop ? "2xl:grid-cols-3" : "lg:grid-cols-3"}`}>
           {items.map((item) => renderCard(item))}
         </div>
       </div>
@@ -640,12 +572,12 @@ function PropertyResults({ activeCity, activeType, desktop = false, filteredList
                 {newProjectMode ? "New Projects" : activeCity === "All" ? `${searchType} properties` : `${searchType} in ${activeCity}`}
               </p>
               <h1 className="mt-1 text-3xl font-extrabold text-slate-950">
-                {pageTitle || `${filteredListings.length} ${newProjectMode ? "New Projects Found" : desktop ? "Properties Found" : "Matching Properties"}`}
+                {pageTitle || (newProjectMode ? "New projects" : String(searchType).toLowerCase().includes("rent") ? "Properties for rent" : "Properties for sale")}
               </h1>
             </>
           )}
         </div>
-        <p className="text-sm font-semibold text-slate-500">{activeType === "All" ? "All property types" : activeType}</p>
+        {!intentPage && <p className="text-sm font-semibold text-slate-500">{activeType === "All" ? "All property types" : activeType}</p>}
       </div>
 
       {hasQuery && groupedResults ? (
@@ -680,7 +612,7 @@ function PropertyResults({ activeCity, activeType, desktop = false, filteredList
           {loading && <PropertyStatusCard message="Loading live properties..." />}
           {!loading && error && <PropertyStatusCard tone="error" message={error} />}
           {!loading && !error && (
-            <div className={`grid grid-cols-1 gap-6 md:grid-cols-2 ${desktop ? "2xl:grid-cols-3" : "lg:grid-cols-3"}`}>
+            <div className={`grid grid-cols-1 gap-6 sm:grid-cols-2 ${desktop ? "2xl:grid-cols-3" : "lg:grid-cols-3"}`}>
               {filteredListings.map((item) => renderCard(item))}
             </div>
           )}
@@ -707,6 +639,23 @@ function PropertyStatusCard({ message, tone = "default" }) {
 }
 
 function FilterPanel({ open, onClose, priceRange, setPriceRange, filters, updateFilter, options, resetFilters }) {
+  const panelRef = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const trigger = document.activeElement;
+    const panel = panelRef.current;
+    const buttons = () => [...panel.querySelectorAll("button, select, input")].filter(el => el.offsetWidth && !el.disabled);
+    buttons()[0]?.focus();
+    const handleKey = event => {
+      if (event.key === "Escape") { event.preventDefault(); panel.querySelector("button[aria-label]").click(); }
+      if (event.key !== "Tab") return;
+      const targets = buttons();
+      const boundary = event.shiftKey ? targets[0] : targets.at(-1);
+      if (document.activeElement === boundary) { event.preventDefault(); (event.shiftKey ? targets.at(-1) : targets[0]).focus(); }
+    };
+    panel.addEventListener("keydown", handleKey);
+    return () => { panel.removeEventListener("keydown", handleKey); trigger?.focus(); };
+  }, [open]);
   if (!open) return null;
   const minPrice = Number(filters.minPrice || 0);
   const maxPrice = Number(filters.maxPrice || 0);
@@ -717,7 +666,7 @@ function FilterPanel({ open, onClose, priceRange, setPriceRange, filters, update
   return (
     <div className="fixed inset-0 z-[90] lg:static lg:z-auto">
       <button type="button" className="absolute inset-0 bg-slate-950/45 lg:hidden" onClick={onClose} aria-label="Close filters" />
-      <aside className="absolute right-0 top-0 h-full w-[min(92vw,420px)] overflow-y-auto bg-white p-5 shadow-2xl lg:relative lg:h-auto lg:w-full lg:rounded-2xl lg:border lg:border-slate-200 lg:shadow-sm">
+      <aside ref={panelRef} role="dialog" aria-label="Filter properties" className="absolute right-0 top-0 h-full w-[min(92vw,420px)] overflow-y-auto bg-white p-5 shadow-2xl lg:relative lg:h-auto lg:w-full lg:rounded-2xl lg:border lg:border-slate-200 lg:shadow-sm">
         <div className="mb-5 flex items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-extrabold text-slate-950">Advanced Filters</h2>

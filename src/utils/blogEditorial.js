@@ -17,6 +17,9 @@ export function isMeaningfulBlogDate(value) {
 }
 
 const GUIDE_LINKS = {
+  "commercial-property-ahmedabad-shop-office-checklist": [
+    ["Ahmedabad shop for sale", "/property/shop-for-sale-ahmedabad-ahmedabad-0065"],
+  ],
   "property-registration-checklist-gujarat": [
     ["Agricultural land for sale in Gandhinagar", "/agricultural-land-for-sale/gandhinagar"],
     ["Plots for sale in Ahmedabad", "/plots-for-sale/ahmedabad"],
@@ -40,7 +43,7 @@ const GUIDE_LINKS = {
 
 export function relevantPropertyLinksForBlog(blog = {}) {
   if (Array.isArray(blog.relatedPaths)) {
-    return blog.relatedPaths.map((href) => [`Explore ${href.split("/").filter(Boolean).join(" ").replace(/-/g, " ")}`, href]);
+    return [...(GUIDE_LINKS[blog.slug] || []).filter(([, href]) => !blog.relatedPaths.includes(href)), ...blog.relatedPaths.map((href) => [`Explore ${href.split("/").filter(Boolean).join(" ").replace(/-/g, " ")}`, href])];
   }
   return GUIDE_LINKS[blog.slug] || [];
 }

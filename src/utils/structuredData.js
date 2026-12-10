@@ -423,7 +423,6 @@ export function buildPropertyJsonLd(property = {}, { url = "", breadcrumbs = [] 
     description: propertyDescription(property),
     url: canonical,
     image: propertyImages(property),
-    provider: { "@id": `${SITE_ORIGIN}/#realestateagent` },
     address: propertyAddress(property),
     geo: propertyGeo(property),
     floorSize: floorSize(property),

@@ -1,8 +1,31 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import BrandLogo from "./BrandLogo";
 
+function markSplashSeen() {
+  try { sessionStorage.setItem("aksharSplashSeen", "true"); }
+  catch { /* Storage may be disabled. */ }
+}
+
 export default function SplashScreen() {
-  const [visible, setVisible] = useState(() => !sessionStorage.getItem("aksharSplashSeen"));
+  const [homeIntro] = useState(() => document.getElementById("home-intro"));
+  const [seen] = useState(() => {
+    try { return Boolean(sessionStorage.getItem("aksharSplashSeen")); }
+    catch { return false; }
+  });
+  const [visible, setVisible] = useState(!homeIntro && !seen && ["/", "/home"].includes(window.location.pathname));
+  useLayoutEffect(() => {
+    if (!homeIntro) return;
+    if (seen) {
+      homeIntro.remove();
+      return;
+    }
+    const leave = setTimeout(() => { homeIntro.style.opacity = "0"; }, 1150);
+    const end = setTimeout(() => {
+      homeIntro.remove();
+      markSplashSeen();
+    }, 1550);
+    return () => { clearTimeout(leave); clearTimeout(end); };
+  }, [homeIntro, seen]);
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
@@ -10,7 +33,7 @@ export default function SplashScreen() {
 
     const leaveTimer = setTimeout(() => setLeaving(true), 1150);
     const hideTimer = setTimeout(() => {
-      sessionStorage.setItem("aksharSplashSeen", "true");
+      markSplashSeen();
       setVisible(false);
     }, 1550);
 

@@ -5155,6 +5155,7 @@ function EnquiriesSection({ canDelete, canManage }) {
   const { staffToken } = useStaffAuth();
   const focusedEnquiryId = new URLSearchParams(location.search).get("enquiryId");
   const [enquiries, setEnquiries] = useState([]);
+  const [funnel, setFunnel] = useState([]);
   const [filters, setFilters] = useState({ search: "", status: "all", conversionType: "all", source: "all", city: "all", propertyId: "all", supervisorId: "all", dateFrom: "", dateTo: "" });
   const [filterOptions, setFilterOptions] = useState({ cities: [], properties: [], supervisors: [] });
   const [closing, setClosing] = useState(null);
@@ -5173,6 +5174,7 @@ function EnquiriesSection({ canDelete, canManage }) {
       setError("");
       const response = await staffApi.enquiries(buildQuery(nextFilters));
       setEnquiries(response.data);
+      setFunnel(response.funnel || []);
       setFilterOptions((current) => ({
         cities: [...new Set([...current.cities, ...uniqueOptions(response.data, (item) => item.propertyId?.city || item.preferredLocation)])].sort(),
         properties: [...new Set([...current.properties, ...uniqueOptions(response.data, (item) => item.propertyId?._id ? `${item.propertyId._id}|${item.propertyId.title || item.propertyTitle}` : item.propertyTitle ? `title:${item.propertyTitle}|${item.propertyTitle}` : "")])].sort(),
@@ -5190,6 +5192,7 @@ function EnquiriesSection({ canDelete, canManage }) {
       .then((response) => {
         if (!active) return;
         setEnquiries(response.data);
+      setFunnel(response.funnel || []);
         setFilterOptions({
           cities: uniqueOptions(response.data, (item) => item.propertyId?.city || item.preferredLocation),
           properties: uniqueOptions(response.data, (item) => item.propertyId?._id ? `${item.propertyId._id}|${item.propertyId.title || item.propertyTitle}` : item.propertyTitle ? `title:${item.propertyTitle}|${item.propertyTitle}` : ""),
@@ -5207,6 +5210,13 @@ function EnquiriesSection({ canDelete, canManage }) {
       active = false;
     };
   }, []);
+  const stageControl = (item) => <label className="mt-1 block text-xs">Buyer stage
+    <select disabled={!canManage} className="ml-1 rounded border p-1" value={item.buyerStage || "received"} onChange={async event => {
+      try { await staffApi.updateEnquiry(item._id, { buyerStage: event.target.value }); await load(); }
+      catch (err) { setError(err.message || "Could not save buyer stage."); }
+    }}>
+      <option value="received">Enquiry received</option><option value="qualified">Broker-qualified</option><option value="visited">Visit completed</option>
+    </select></label>;
   const updateStatus = async (id, nextStatus) => {
     if (nextStatus === "closed") {
       const enquiry = enquiries.find((item) => item._id === id);
@@ -5362,6 +5372,9 @@ function EnquiriesSection({ canDelete, canManage }) {
           </div>
         )}
       </div>
+      {funnel.length > 0 && <details className="my-4 rounded-xl border p-4"><summary>Buyer outcomes by landing page</summary>
+        <div className="overflow-x-auto"><table className="mt-3 w-full text-left text-sm"><thead><tr><th>Landing page</th><th>Received</th><th>Qualified</th><th>Completed visit</th></tr></thead>
+          <tbody>{funnel.map(row => <tr key={row._id || "unknown"}><th>{row._id || "Unattributed"}</th><td>{row.received}</td><td>{row.qualified}</td><td>{row.visited}</td></tr>)}</tbody></table></div></details>}
       {/* Desktop Table */}
       <div className="hidden lg:block overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-[0_10px_28px_rgba(15,23,42,0.14)]">
         <table className="w-full text-left text-sm">
@@ -5369,7 +5382,7 @@ function EnquiriesSection({ canDelete, canManage }) {
           <tbody className="divide-y divide-slate-100">
             {enquiries.map((item) => (
               <tr key={item._id} className={`transition-colors hover:bg-slate-50/60 ${focusedEnquiryId === item._id ? "bg-blue-50/70 ring-1 ring-inset ring-blue-100" : ""}`}>
-                <td className="px-6 py-4"><p className="font-semibold text-slate-950">{item.name}</p><p className="text-xs text-slate-500">{item.email}</p></td>
+                <td className="px-6 py-4"><p className="font-semibold text-slate-950">{item.name || "Buyer"}</p><p className="text-xs text-slate-500">{item.phone} · {item.preferredContact || "Contact"}</p>{stageControl(item)}</td>
                 <td className="px-4 py-4 text-sm text-slate-700">{item.propertyTitle || item.preferredLocation || item.propertyType || "General enquiry"}</td>
                 <td className="px-4 py-4 text-sm text-slate-600"><Calendar size={14} className="mr-1.5 inline text-slate-400" />{formatDate(item.createdAt)}</td>
                 <td className="px-4 py-4">{canManage ? <select value={item.status} onChange={(event) => updateStatus(item._id, event.target.value)} className={`rounded-full border-0 px-3 py-1 text-xs font-semibold ${statusClass(item.status)}`}><option value="new">New</option><option value="in-progress">In Progress</option><option value="closed">Closed</option></select> : <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusClass(item.status)}`}>{item.status}</span>}</td>
@@ -5390,7 +5403,7 @@ function EnquiriesSection({ canDelete, canManage }) {
           <div key={item._id} className={`rounded-2xl border p-4 shadow-[0_4px_16px_rgba(15,23,42,0.08)] transition-shadow hover:shadow-[0_8px_24px_rgba(15,23,42,0.12)] ${focusedEnquiryId === item._id ? "border-blue-200 bg-blue-50/70" : "border-slate-100 bg-white"}`}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-bold text-slate-950">{item.name}</p>
+                <p className="font-bold text-slate-950">{item.name || "Buyer"}</p>
                 <p className="mt-0.5 text-xs text-slate-500">{item.email}</p>
               </div>
               {canManage ? (
@@ -5404,6 +5417,7 @@ function EnquiriesSection({ canDelete, canManage }) {
               <p className="mt-0.5 text-sm text-slate-800">{item.propertyTitle || item.preferredLocation || item.propertyType || "General enquiry"}</p>
               <p className="mt-1 text-xs font-semibold text-slate-500">Conversion: {item.conversionType ? labelize(item.conversionType) : item.status === "closed" ? "No Conversion" : "Open"}</p>
             </div>
+            {stageControl(item)}
             {item.message && (
               <p className="mt-3 line-clamp-2 text-sm text-slate-600">{item.message}</p>
             )}
@@ -6255,6 +6269,7 @@ function cleanBlogPayload(blog) {
   return {
     ...blog,
     relatedLocations: Array.isArray(blog.relatedLocations) ? blog.relatedLocations : String(blog.relatedLocations || "").split(","),
+    reviewedAt: blog.reviewedAt || null,
     publishedAt: blog.status === "published" ? blog.publishedAt || new Date().toISOString() : null,
     isIndexable: blog.status === "published" ? Boolean(blog.isIndexable) : false,
   };
@@ -6312,6 +6327,7 @@ function BlogManagementSection() {
     setDraft({
       ...emptyBlogDraft,
       ...blog,
+      reviewedAt: blogDateInput(blog.reviewedAt),
       publishedAt: blogDateInput(blog.publishedAt),
       relatedLocations: Array.isArray(blog.relatedLocations) ? blog.relatedLocations : [],
     });
@@ -6371,6 +6387,9 @@ function BlogManagementSection() {
             <Field label="Title" name="blog-title" value={draft.title} onChange={(event) => updateDraft("title", event.target.value)} required />
             <Field label="Slug" name="blog-slug" value={draft.slug} onChange={(event) => updateDraft("slug", event.target.value)} helperText="Leave blank on new drafts to generate from the title." />
             <Field label="Category" name="blog-category" value={draft.category} onChange={(event) => updateDraft("category", event.target.value)} />
+            <Field label="Reviewer" value={draft.reviewedBy || ""} onChange={(event) => updateDraft("reviewedBy", event.target.value)} />
+            <Field label="Verification date" type="date" value={draft.reviewedAt || ""} onChange={(event) => updateDraft("reviewedAt", event.target.value)} />
+            <Field label="Local evidence" value={draft.localEvidence || ""} onChange={(event) => updateDraft("localEvidence", event.target.value)} />
             <Field label="Author" name="blog-author" value={draft.author} onChange={(event) => updateDraft("author", event.target.value)} />
             <Field label="Featured Image URL" name="blog-featured-image" value={draft.featuredImage} onChange={(event) => updateDraft("featuredImage", event.target.value)} />
             <Field label="Published Date" name="blog-published-at" type="date" value={draft.publishedAt} onChange={(event) => updateDraft("publishedAt", event.target.value)} />

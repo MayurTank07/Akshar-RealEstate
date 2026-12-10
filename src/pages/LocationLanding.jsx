@@ -49,7 +49,7 @@ export default function LocationLanding({ typePrefix = "" }) {
   if (!page) return <Navigate to="/properties" replace />;
   const state = landingStateForPage(page);
   const intro = (
-    <div className="mx-auto max-w-7xl px-4 pt-7 sm:px-6 lg:px-8">
+    <div className="hidden lg:block mx-auto max-w-7xl px-4 pt-7 sm:px-6 lg:px-8">
       <Breadcrumbs items={[
         { label: "Home", href: "/" },
         { label: "Properties", href: "/properties" },

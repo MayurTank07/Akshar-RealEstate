@@ -1,5 +1,6 @@
 {
   "buildCommand": "npm run build",
+  "functions": { "api/property-route.js": { "includeFiles": "dist-ssr/**" } },
   "outputDirectory": "dist",
   "devCommand": "npm run dev",
   "installCommand": "npm install",
