@@ -24,7 +24,6 @@ import {
   Menu,
   MessageCircle,
   MessageSquare,
-  MapPin,
   Phone,
   SlidersHorizontal,
   Plus,
@@ -42,6 +41,7 @@ import {
 } from "lucide-react";
 import IndianMoneyInput from "../components/IndianMoneyInput";
 import NoteManagement from "../components/staff/NoteManagement";
+import LocationAutocompleteField from "../components/staff/LocationAutocompleteField";
 import { useStaffAuth } from "../contexts/useStaffAuth";
 import { useFormDraft } from "../hooks/useFormDraft";
 import { publicApi, staffApi, toQueryString } from "../services/api";
@@ -1987,7 +1987,7 @@ function AdvancedPropertyFilterSection({ scope }) {
               if (place.city) updateFilter("city", place.city);
             }}
             placeholder="Type gan for Gandhinagar..."
-            helperText="Google suggestions enabled when Maps API key is configured."
+            helperText="Choose a suggestion or type an area to filter."
           />
           <select name="advancedCity" className="wf-input" value={filters.city} onChange={(event) => updateFilter("city", event.target.value)}>
             <option value="all">All Cities</option>
@@ -2275,7 +2275,7 @@ function PropertyModal({ property, onClose, onSaved }) {
     });
   };
 
-  const selectGooglePlace = (place) => {
+  const selectPropertyLocation = (place) => {
     setFieldErrors((current) => ({ ...current, location: "", locationRef: "", city: "" }));
     setForm((current) => ({
       ...current,
@@ -2301,7 +2301,7 @@ function PropertyModal({ property, onClose, onSaved }) {
     }));
   };
 
-  const updateGoogleLocation = (event) => {
+  const updatePropertyLocation = (event) => {
     const value = event.target.value;
     const parts = value.split(",").map((part) => part.trim()).filter(Boolean);
     const typedCity = parts.length > 1 ? parts.at(-1) : "";
@@ -2804,18 +2804,18 @@ function PropertyModal({ property, onClose, onSaved }) {
           )}
 
           {sectionEnabled("location") && (
-          <FormSection title="Location" subtitle="Type any location or choose a Google Maps suggestion. The entered area and city appear on the property map.">
+          <FormSection title="Location" subtitle="Search for a location or type a custom area and city for the property map.">
             <div className="grid gap-4 md:grid-cols-2">
               <LocationAutocompleteField
                 label="Area / Location"
                 name="location"
                 value={form.location}
-                onChange={updateGoogleLocation}
-                onPlaceSelect={selectGooglePlace}
+                onChange={updatePropertyLocation}
+                onPlaceSelect={selectPropertyLocation}
                 required
                 error={fieldErrors.locationRef || fieldErrors.location}
-                placeholder="Search location on Google Maps"
-                helperText={form.map.placeId ? `Selected: ${form.map.address}` : "Type a new area and city, or choose a Google suggestion for an exact pin."}
+                placeholder="Search or type a location"
+                helperText={form.map.placeId ? `Selected: ${form.map.address}` : "Choose a suggestion or enter a custom location."}
               />
               <Field label="City" name="city" value={form.city} onChange={updateLocationCity} required error={fieldErrors.city} placeholder="Enter city" />
               <Field label="Map Address" name="map.address" value={form.map.address} onChange={update} placeholder="Full address for map and client coordination" />
@@ -3857,166 +3857,6 @@ function SearchableDropdown({ label, name, value, options = [], onChange, requir
         document.body
       )}
     </div>
-  );
-}
-
-function parseGooglePlace(place) {
-  const components = place.address_components || [];
-  const byType = (type) => components.find((item) => item.types?.includes(type))?.long_name || "";
-  const area = byType("sublocality_level_1") || byType("sublocality") || byType("neighborhood") || byType("route") || byType("locality");
-  const city = byType("locality") || byType("administrative_area_level_3") || byType("administrative_area_level_2");
-  const state = byType("administrative_area_level_1");
-  const pincode = byType("postal_code");
-  const lat = place.geometry?.location?.lat?.();
-  const lng = place.geometry?.location?.lng?.();
-  return {
-    address: place.formatted_address || place.name || "",
-    area,
-    city,
-    state,
-    pincode,
-    lat: Number.isFinite(lat) ? lat : null,
-    lng: Number.isFinite(lng) ? lng : null,
-    placeId: place.place_id || "",
-  };
-}
-
-const GOOGLE_MAPS_AUTH_FAILURE_EVENT = "akshar-google-maps-auth-failure";
-
-function notifyGoogleMapsAuthFailure(message) {
-  window.dispatchEvent(new CustomEvent(GOOGLE_MAPS_AUTH_FAILURE_EVENT, { detail: { message } }));
-}
-
-function loadGoogleMapsPlaces() {
-  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
-  if (!apiKey) return Promise.reject(new Error("Google Maps API key is not configured"));
-  if (window.google?.maps?.places) return Promise.resolve(window.google);
-  if (window.__aksharGoogleMapsPromise) return window.__aksharGoogleMapsPromise;
-  window.__aksharGoogleMapsPromise = new Promise((resolve, reject) => {
-    let settled = false;
-    const previousAuthFailure = window.gm_authFailure;
-    const fail = (error) => {
-      if (settled) return;
-      settled = true;
-      window.__aksharGoogleMapsPromise = null;
-      reject(error instanceof Error ? error : new Error("Google Maps could not be loaded"));
-    };
-    window.gm_authFailure = () => {
-      const message = "Google Maps API key is not authorized for this domain";
-      notifyGoogleMapsAuthFailure(message);
-      fail(new Error(message));
-      if (typeof previousAuthFailure === "function") previousAuthFailure();
-    };
-    const existing = document.querySelector("script[data-akshar-google-maps='true']");
-    if (existing) {
-      existing.addEventListener("load", () => {
-        window.setTimeout(() => {
-          if (settled) return;
-          if (window.google?.maps?.places) {
-            settled = true;
-            resolve(window.google);
-          } else {
-            fail(new Error("Google Places library is unavailable"));
-          }
-        }, 400);
-      });
-      existing.addEventListener("error", () => fail(new Error("Google Maps script failed to load")));
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places&v=weekly&region=IN&loading=async`;
-    script.async = true;
-    script.defer = true;
-    script.dataset.aksharGoogleMaps = "true";
-    script.onload = () => {
-      window.setTimeout(() => {
-        if (settled) return;
-        if (window.google?.maps?.places) {
-          settled = true;
-          resolve(window.google);
-        } else {
-          fail(new Error("Google Places library is unavailable"));
-        }
-      }, 400);
-    };
-    script.onerror = () => fail(new Error("Google Maps script failed to load"));
-    document.head.appendChild(script);
-  });
-  return window.__aksharGoogleMapsPromise;
-}
-
-function LocationAutocompleteField({ label, name, value, onChange, onPlaceSelect, required = false, placeholder = "Search location", helperText = "", error = "" }) {
-  const inputRef = useRef(null);
-  const callbacksRef = useRef({ onChange, onPlaceSelect });
-  useEffect(() => {
-    callbacksRef.current = { onChange, onPlaceSelect };
-  }, [onChange, onPlaceSelect]);
-  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
-  const [mapsReady, setMapsReady] = useState(false);
-  const [mapsError, setMapsError] = useState(() => (apiKey ? "" : "Manual mode: add VITE_GOOGLE_MAPS_API_KEY to enable Google suggestions."));
-
-  useEffect(() => {
-    const handleAuthFailure = (event) => {
-      setMapsReady(false);
-      setMapsError(`Manual mode: ${event.detail?.message || "Google Maps API key is not authorized for this domain"}.`);
-    };
-    window.addEventListener(GOOGLE_MAPS_AUTH_FAILURE_EVENT, handleAuthFailure);
-    return () => window.removeEventListener(GOOGLE_MAPS_AUTH_FAILURE_EVENT, handleAuthFailure);
-  }, []);
-
-  useEffect(() => {
-    if (!apiKey) {
-      return undefined;
-    }
-    let active = true;
-    loadGoogleMapsPlaces()
-      .then(() => {
-        if (active) setMapsReady(true);
-      })
-      .catch((error) => {
-        if (active) setMapsError(`Manual mode: ${error.message || "Google location suggestions are unavailable."}`);
-      });
-    return () => {
-      active = false;
-    };
-  }, [apiKey]);
-
-  useEffect(() => {
-    if (!mapsReady || !inputRef.current || !window.google?.maps?.places) return undefined;
-    const autocomplete = new window.google.maps.places.Autocomplete(inputRef.current, {
-      componentRestrictions: { country: "in" },
-      fields: ["address_components", "formatted_address", "geometry", "name", "place_id"],
-      types: ["geocode"],
-    });
-    const listener = autocomplete.addListener("place_changed", () => {
-      const place = autocomplete.getPlace();
-      const parsed = parseGooglePlace(place);
-      callbacksRef.current.onChange({ target: { name, value: parsed.area || parsed.address, type: "text" } });
-      callbacksRef.current.onPlaceSelect?.(parsed);
-    });
-    return () => listener?.remove?.();
-  }, [mapsReady, name]);
-
-  return (
-    <label data-field-name={name}>
-      <span className="wf-label">{label}{required && <span className="ml-1 text-red-500">*</span>}</span>
-      <div className={`flex h-12 items-center gap-2 rounded-xl border bg-white px-3 shadow-sm transition focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-100 ${error ? "border-red-300" : "border-slate-200"}`}>
-        <MapPin size={17} className="shrink-0 text-slate-400" />
-        <input
-          key={mapsError ? "manual-location" : "google-location"}
-          ref={inputRef}
-          className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400"
-          name={name}
-          value={value || ""}
-          onChange={onChange}
-          required={required}
-          placeholder={placeholder}
-          aria-invalid={Boolean(error)}
-        />
-      </div>
-      {(error || helperText) && <span className={`mt-1.5 block text-xs font-semibold ${error ? "text-red-600" : "text-slate-400"}`}>{error || helperText}</span>}
-      {mapsError && <span className="mt-1 block text-xs font-semibold text-slate-500">{mapsError} You can still type a new location.</span>}
-    </label>
   );
 }
 
