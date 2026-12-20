@@ -625,10 +625,30 @@ function labelize(value) {
     .join(" ");
 }
 
+function locationDisplayName(location = {}) {
+  return [location.name, location.gujaratiName].filter(Boolean).join(" / ");
+}
+
+function locationOption(location = {}) {
+  return {
+    label: locationDisplayName(location),
+    value: location._id || location.id || "",
+    description: [
+      location.city && location.city !== location.name ? location.city : "",
+      location.locationType ? labelize(location.locationType) : "",
+      location.verificationStatus === "needsVerification" ? "Needs verification" : "",
+    ].filter(Boolean).join(" · "),
+  };
+}
+
 function masterLocationId(value) {
   if (!value) return "";
   if (typeof value === "object") return value._id || value.id || "";
   return value;
+}
+
+function findMasterLocation(locations = [], id = "") {
+  return locations.find((location) => String(location._id || location.id) === String(id));
 }
 
 function seoLengthTone(value = "", min = 0, max = 999) {
@@ -2079,6 +2099,7 @@ function PropertyModal({ property, onClose, onSaved }) {
   const [supervisors, setSupervisors] = useState([]);
   const [cmsOptions, setCmsOptions] = useState({ navbarAreas: defaultNavbarAreas, navbarTopLists: defaultTopLists });
   const [masterOptions, setMasterOptions] = useState(propertyOptionGroups);
+  const [masterLocations, setMasterLocations] = useState([]);
   const [form, setForm] = useState(() => ({
     ...emptyProperty,
     ...property,
@@ -2151,6 +2172,18 @@ function PropertyModal({ property, onClose, onSaved }) {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    staffApi.locations({ active: "true", refreshCounts: "true" })
+      .then((response) => {
+        if (active) setMasterLocations(response.data || []);
+      })
+      .catch(() => setError("Unable to load the master location list. Property location selection is required before saving."));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (staffUser.role !== "admin") return;
     let active = true;
     staffApi.staff().then((response) => {
@@ -2178,10 +2211,18 @@ function PropertyModal({ property, onClose, onSaved }) {
     };
   }, []);
 
+  const areaOptions = useMemo(() => masterLocations.map(locationOption).filter((item) => item.value), [masterLocations]);
   const topProjectOptions = useMemo(() => enabledSorted(cmsOptions.navbarTopLists, "project").map((item) => item.title).filter(Boolean), [cmsOptions.navbarTopLists]);
   const topDeveloperOptions = useMemo(() => enabledSorted(cmsOptions.navbarTopLists, "developer").map((item) => item.title).filter(Boolean), [cmsOptions.navbarTopLists]);
   const developerOptions = useMemo(() => [...new Set([...(masterOptions.developers || []), ...topDeveloperOptions])], [masterOptions.developers, topDeveloperOptions]);
   const projectOptions = useMemo(() => [...new Set([...(masterOptions.projects || []), ...topProjectOptions])], [masterOptions.projects, topProjectOptions]);
+  const cityOptions = useMemo(() => {
+    const masterCities = masterLocations
+      .filter((item) => item.locationType === "city" || (item.city && item.city === item.name))
+      .map((item) => item.name)
+      .filter(Boolean);
+    return [...new Set([...masterCities, ...(masterOptions.cities || []), ...cmsOptions.navbarAreas.map((item) => (typeof item === "object" ? item.city : "Ahmedabad")).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
+  }, [cmsOptions.navbarAreas, masterLocations, masterOptions.cities]);
   const measurementUnitOptions = useMemo(() => buildMeasurementUnitOptions(masterOptions.measurementUnits || []), [masterOptions.measurementUnits]);
   const activeSections = useMemo(() => enabledSectionSet(enabledSections), [enabledSections]);
   const sectionEnabled = useCallback((sectionKey) => activeSections.has(sectionKey), [activeSections]);
@@ -2275,46 +2316,32 @@ function PropertyModal({ property, onClose, onSaved }) {
     });
   };
 
-  const selectGooglePlace = (place) => {
-    setFieldErrors((current) => ({ ...current, location: "", locationRef: "", city: "" }));
-    setForm((current) => ({
-      ...current,
-      location: place.area || place.address,
-      city: place.city || current.city,
-      locationRef: "",
-      locationId: "",
-      latitude: place.lat,
-      longitude: place.lng,
-      map: {
-        ...current.map,
-        area: place.area || place.address,
-        city: place.city || current.city,
-        address: place.address,
-        state: place.state || current.map.state,
-        pincode: place.pincode || current.map.pincode,
-        latitude: place.lat,
-        longitude: place.lng,
-        placeId: place.placeId,
-        embedUrl: "",
-      },
-    }));
-  };
-
-  const updateGoogleLocation = (event) => {
-    const value = event.target.value;
-    const parts = value.split(",").map((part) => part.trim()).filter(Boolean);
-    const typedCity = parts.length > 1 ? parts.at(-1) : "";
-    const typedArea = parts.length > 1 ? parts.slice(0, -1).join(", ") : value;
-    setForm((current) => ({
-      ...current,
-      location: value,
-      city: typedCity || current.city,
-      locationRef: "",
-      locationId: "",
-      latitude: null,
-      longitude: null,
-      map: { ...current.map, area: typedArea, city: typedCity || current.city, address: "", placeId: "", latitude: null, longitude: null, embedUrl: "" },
-    }));
+  const selectMasterLocation = (event) => {
+    const locationRef = event.target.value;
+    const selectedLocation = findMasterLocation(masterLocations, locationRef);
+    setFieldErrors((current) => {
+      const next = { ...current };
+      delete next.locationRef;
+      delete next.location;
+      return next;
+    });
+    if (!selectedLocation) {
+      updatePath("locationRef", "");
+      updatePath("locationId", "");
+      updatePath("location", "");
+      return;
+    }
+    const nextCity = selectedLocation.city || form.city || "";
+    updatePath("locationRef", selectedLocation._id);
+    updatePath("locationId", selectedLocation._id);
+    updatePath("location", selectedLocation.name);
+    if (nextCity) updatePath("city", nextCity);
+    updatePath("map.area", selectedLocation.name);
+    if (nextCity) updatePath("map.city", nextCity);
+    updatePath("map.state", selectedLocation.state || form.map?.state || "Gujarat");
+    updatePath("map.pincode", selectedLocation.pinCode || form.map?.pincode || "");
+    updatePath("map.latitude", selectedLocation.latitude ?? form.map?.latitude ?? null);
+    updatePath("map.longitude", selectedLocation.longitude ?? form.map?.longitude ?? null);
   };
 
   const update = (event) => {
@@ -2543,7 +2570,7 @@ function PropertyModal({ property, onClose, onSaved }) {
     setNotice("");
     const requiredFields = [
       ["title", "Property title"],
-      ["location", "Location"],
+      ["locationRef", "Master location"],
       ["city", "City"],
       ["type", "Property type"],
       ["category", "Property category"],
@@ -2787,20 +2814,30 @@ function PropertyModal({ property, onClose, onSaved }) {
           )}
 
           {sectionEnabled("location") && (
-          <FormSection title="Location" subtitle="Type any location or choose a Google Maps suggestion. The entered area and city appear on the property map.">
+          <FormSection title="Location" subtitle="Choose from the master location database. New or uncertain spellings must be verified before they become reusable.">
             <div className="grid gap-4 md:grid-cols-2">
-              <LocationAutocompleteField
+              <SearchableDropdown
                 label="Area / Location"
-                name="location"
-                value={form.location}
-                onChange={updateGoogleLocation}
-                onPlaceSelect={selectGooglePlace}
+                name="locationRef"
+                value={form.locationRef}
+                options={areaOptions}
+                onChange={selectMasterLocation}
                 required
                 error={fieldErrors.locationRef || fieldErrors.location}
-                placeholder="Search location on Google Maps"
-                helperText={form.map.placeId ? `Selected: ${form.map.address}` : "Type a new area and city, or choose a Google suggestion for an exact pin."}
+                placeholder="Search master location"
+                helperText={form.location ? `Selected: ${form.location}` : "Supervisors cannot create arbitrary location spellings."}
               />
-              <Field label="City" name="city" value={form.city} onChange={update} required error={fieldErrors.city} placeholder="City from Google Maps" />
+              <SearchableDropdown
+                label="City"
+                name="city"
+                value={form.city}
+                options={cityOptions.map((city) => ({ label: city, value: city }))}
+                onChange={update}
+                required
+                error={fieldErrors.city}
+                placeholder="Select City"
+                helperText="Use the approved city spelling from the master list."
+              />
               <Field label="Map Address" name="map.address" value={form.map.address} onChange={update} placeholder="Full address for map and client coordination" />
               <Field label="Pincode" name="map.pincode" value={form.map.pincode} onChange={update} />
               <Field label="State" name="map.state" value={form.map.state} onChange={update} />
@@ -3844,23 +3881,23 @@ function SearchableDropdown({ label, name, value, options = [], onChange, requir
 }
 
 function parseGooglePlace(place) {
-  const components = place.addressComponents || [];
-  const byType = (type) => components.find((item) => item.types?.includes(type))?.longText || "";
-  const area = byType("sublocality_level_1") || byType("sublocality") || byType("neighborhood") || byType("route") || byType("locality") || place.displayName || "";
+  const components = place.address_components || [];
+  const byType = (type) => components.find((item) => item.types?.includes(type))?.long_name || "";
+  const area = byType("sublocality_level_1") || byType("sublocality") || byType("neighborhood") || byType("route") || byType("locality");
   const city = byType("locality") || byType("administrative_area_level_3") || byType("administrative_area_level_2");
   const state = byType("administrative_area_level_1");
   const pincode = byType("postal_code");
-  const lat = place.location?.lat?.();
-  const lng = place.location?.lng?.();
+  const lat = place.geometry?.location?.lat?.();
+  const lng = place.geometry?.location?.lng?.();
   return {
-    address: place.formattedAddress || place.displayName || "",
+    address: place.formatted_address || place.name || "",
     area,
     city,
     state,
     pincode,
     lat: Number.isFinite(lat) ? lat : null,
     lng: Number.isFinite(lng) ? lng : null,
-    placeId: place.id || "",
+    placeId: place.place_id || "",
   };
 }
 
@@ -3928,21 +3965,15 @@ function loadGoogleMapsPlaces() {
   return window.__aksharGoogleMapsPromise;
 }
 
-function LocationAutocompleteField({ label, name, value, onChange, onPlaceSelect, required = false, placeholder = "Search location", helperText = "", error = "" }) {
-  const inputId = `google-location-${name}`;
-  const sessionTokenRef = useRef(null);
-  const selectedValueRef = useRef("");
+function LocationAutocompleteField({ label, name, value, options = [], onChange, onPlaceSelect, required = false, placeholder = "Search location", helperText = "", error = "", masterGroup, onAddOption }) {
+  const inputRef = useRef(null);
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
   const [mapsReady, setMapsReady] = useState(false);
   const [mapsError, setMapsError] = useState(() => (apiKey ? "" : "Manual mode: add VITE_GOOGLE_MAPS_API_KEY to enable Google suggestions."));
-  const [suggestions, setSuggestions] = useState([]);
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
-  const [activeSuggestion, setActiveSuggestion] = useState(-1);
 
   useEffect(() => {
     const handleAuthFailure = (event) => {
       setMapsReady(false);
-      setSuggestions([]);
       setMapsError(`Manual mode: ${event.detail?.message || "Google Maps API key is not authorized for this domain"}.`);
     };
     window.addEventListener(GOOGLE_MAPS_AUTH_FAILURE_EVENT, handleAuthFailure);
@@ -3955,8 +3986,7 @@ function LocationAutocompleteField({ label, name, value, onChange, onPlaceSelect
     }
     let active = true;
     loadGoogleMapsPlaces()
-      .then(async (google) => {
-        await google.maps.importLibrary("places");
+      .then(() => {
         if (active) setMapsReady(true);
       })
       .catch((error) => {
@@ -3968,112 +3998,48 @@ function LocationAutocompleteField({ label, name, value, onChange, onPlaceSelect
   }, [apiKey]);
 
   useEffect(() => {
-    if (!mapsReady || !value?.trim() || value === selectedValueRef.current) return undefined;
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
-      try {
-        const { AutocompleteSuggestion, AutocompleteSessionToken } = await window.google.maps.importLibrary("places");
-        if (!sessionTokenRef.current) sessionTokenRef.current = new AutocompleteSessionToken();
-        const result = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
-          input: value.trim(),
-          includedRegionCodes: ["in"],
-          sessionToken: sessionTokenRef.current,
-        });
-        if (cancelled) return;
-        setSuggestions((result.suggestions || []).filter((item) => item.placePrediction));
-        setActiveSuggestion(-1);
-      } catch (searchError) {
-        if (cancelled) return;
-        setSuggestions([]);
-        setMapsError(`Manual mode: ${searchError.message || "Google suggestions are unavailable."}`);
-      }
-    }, 250);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [mapsReady, value]);
-
-  const chooseSuggestion = async (suggestion) => {
-    try {
-      const place = suggestion.placePrediction.toPlace();
-      await place.fetchFields({ fields: ["addressComponents", "formattedAddress", "location", "displayName", "id"] });
+    if (!mapsReady || !inputRef.current || !window.google?.maps?.places) return undefined;
+    const autocomplete = new window.google.maps.places.Autocomplete(inputRef.current, {
+      componentRestrictions: { country: "in" },
+      fields: ["address_components", "formatted_address", "geometry", "name", "place_id"],
+      types: ["geocode"],
+    });
+    const listener = autocomplete.addListener("place_changed", () => {
+      const place = autocomplete.getPlace();
       const parsed = parseGooglePlace(place);
-      selectedValueRef.current = parsed.area || parsed.address;
-      sessionTokenRef.current = null;
-      setSuggestions([]);
-      setSuggestionsOpen(false);
+      onChange({ target: { name, value: parsed.area || parsed.address, type: "text" } });
       onPlaceSelect?.(parsed);
-    } catch (selectionError) {
-      setMapsError(`Manual mode: ${selectionError.message || "Google place details are unavailable."}`);
-    }
-  };
+    });
+    return () => listener?.remove?.();
+  }, [mapsReady, name, onChange, onPlaceSelect]);
 
-  const handleChange = (event) => {
-    selectedValueRef.current = "";
-    setSuggestionsOpen(true);
-    onChange(event);
-  };
-
-  const handleKeyDown = (event) => {
-    if (!suggestionsOpen || !suggestions.length) return;
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setActiveSuggestion((current) => (current + 1) % suggestions.length);
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setActiveSuggestion((current) => (current <= 0 ? suggestions.length - 1 : current - 1));
-    } else if (event.key === "Enter" && activeSuggestion >= 0) {
-      event.preventDefault();
-      chooseSuggestion(suggestions[activeSuggestion]);
-    } else if (event.key === "Escape") {
-      setSuggestionsOpen(false);
-    }
-  };
+  if (!apiKey || mapsError) {
+    return (
+      <div>
+        <SearchableDropdown label={label} name={name} value={value} options={options} onChange={onChange} required={required} placeholder={placeholder} helperText={helperText} error={error} masterGroup={masterGroup} onAddOption={onAddOption} allowCustom />
+        {mapsError && <p className="mt-1 text-xs font-semibold text-slate-400">{mapsError}</p>}
+      </div>
+    );
+  }
 
   return (
-    <div data-field-name={name} className="relative">
-      <label htmlFor={inputId} className="wf-label">{label}{required && <span className="ml-1 text-red-500">*</span>}</label>
+    <label data-field-name={name}>
+      <span className="wf-label">{label}{required && <span className="ml-1 text-red-500">*</span>}</span>
       <div className={`flex h-12 items-center gap-2 rounded-xl border bg-white px-3 shadow-sm transition focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-100 ${error ? "border-red-300" : "border-slate-200"}`}>
         <MapPin size={17} className="shrink-0 text-slate-400" />
         <input
-          id={inputId}
+          ref={inputRef}
           className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400"
           name={name}
           value={value || ""}
-          onChange={handleChange}
-          onFocus={() => setSuggestionsOpen(true)}
-          onBlur={() => window.setTimeout(() => setSuggestionsOpen(false), 150)}
-          onKeyDown={handleKeyDown}
+          onChange={onChange}
           required={required}
-          placeholder={placeholder}
+          placeholder={mapsReady ? placeholder : "Loading Google location search..."}
           aria-invalid={Boolean(error)}
-          aria-autocomplete="list"
-          aria-expanded={suggestionsOpen && suggestions.length > 0}
-          aria-controls={`${inputId}-options`}
         />
       </div>
-      {mapsReady && suggestionsOpen && suggestions.length > 0 && (
-        <div id={`${inputId}-options`} role="listbox" className="absolute z-[100] mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
-          {suggestions.map((suggestion, index) => (
-            <button
-              key={suggestion.placePrediction.placeId || index}
-              type="button"
-              role="option"
-              aria-selected={index === activeSuggestion}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => chooseSuggestion(suggestion)}
-              className={`block w-full rounded-lg px-3 py-2 text-left text-sm ${index === activeSuggestion ? "bg-blue-50 text-blue-700" : "text-slate-700 hover:bg-slate-50"}`}
-            >
-              {suggestion.placePrediction.text.toString()}
-            </button>
-          ))}
-          <div className="px-3 py-1 text-right text-[10px] font-semibold text-slate-500">Powered by Google Maps</div>
-        </div>
-      )}
       {(error || helperText) && <span className={`mt-1.5 block text-xs font-semibold ${error ? "text-red-600" : "text-slate-400"}`}>{error || helperText}</span>}
-      {mapsError && <span className="mt-1 block text-xs font-semibold text-slate-500">{mapsError} You can still type a new location.</span>}
-    </div>
+    </label>
   );
 }
 

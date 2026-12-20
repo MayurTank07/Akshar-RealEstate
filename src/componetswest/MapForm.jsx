@@ -54,6 +54,7 @@ export default function PropertyInformation({ property }) {
   const videoThumb = property?.image || property?.gallery?.[0] || PROPERTY_IMAGE_FALLBACK;
   const mapEmbedUrl = publicGoogleMapsEmbedUrl(property);
   const mapLabel = publicMapLabel(property);
+  const [mapRequested, setMapRequested] = useState(false);
   const [mapLoaded, setMapLoaded] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
   const videoUrl = String(property?.videoUrl || "").trim();
@@ -144,7 +145,12 @@ export default function PropertyInformation({ property }) {
               </p>
             </div>
             <div className="relative rounded-2xl overflow-hidden shadow-lg min-h-24">
-              {mapEmbedUrl && !mapFailed ? (
+              {mapEmbedUrl && !mapRequested ? (
+                <button type="button" className="wf-btn wf-btn-secondary m-4" onClick={() => {
+                  setMapRequested(true);
+                  trackPropertyEvent("map_opened", property, { mapProvider: "google-maps-embed" });
+                }}>Show interactive map</button>
+              ) : mapEmbedUrl && !mapFailed ? (
                 <>
                   {!mapLoaded && (
                     <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-100">

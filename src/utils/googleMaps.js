@@ -1,12 +1,6 @@
 export function publicPropertyMapQuery(property = {}) {
   const map = property.map || {};
-  const latitude = Number(map.latitude ?? property.latitude);
-  const longitude = Number(map.longitude ?? property.longitude);
-  if (Number.isFinite(latitude) && Number.isFinite(longitude) && latitude !== 0 && longitude !== 0) {
-    return `${latitude},${longitude}`;
-  }
   return [
-    map.address ||
     map.area || property.location,
     map.city || property.city,
     map.state,

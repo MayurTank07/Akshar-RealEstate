@@ -44,8 +44,6 @@ Fill in the required variables:
 | `VITE_WHATSAPP_NUMBER` | Optional | Fallback WhatsApp contact number |
 | `VITE_APP_NAME` | Optional | Displayed app name (default: Akshar Real Estate) |
 
-For Vercel deployments, set `VITE_GOOGLE_MAPS_API_KEY` as a **Config** environment variable. Put the key in **Value**, not **Note**, and select Production. Vite embeds `VITE_` values in the browser bundle at build time, so deploy again after changing the value. Restrict the Google Maps key to the site's allowed referrers in Google Cloud.
-
 3. Start Vite:
 
 ```bash
