@@ -2283,6 +2283,7 @@ function PropertyModal({ property, onClose, onSaved }) {
       city: place.city || current.city,
       locationRef: "",
       locationId: "",
+      address: place.address,
       latitude: place.lat,
       longitude: place.lng,
       map: {
@@ -2291,7 +2292,7 @@ function PropertyModal({ property, onClose, onSaved }) {
         city: place.city || current.city,
         address: place.address,
         state: place.state || current.map.state,
-        pincode: place.pincode || current.map.pincode,
+        pincode: place.pincode || "",
         latitude: place.lat,
         longitude: place.lng,
         placeId: place.placeId,
@@ -2311,9 +2312,25 @@ function PropertyModal({ property, onClose, onSaved }) {
       city: typedCity || current.city,
       locationRef: "",
       locationId: "",
+      address: "",
       latitude: null,
       longitude: null,
-      map: { ...current.map, area: typedArea, city: typedCity || current.city, address: "", placeId: "", latitude: null, longitude: null, embedUrl: "" },
+      map: { ...current.map, area: typedArea, city: typedCity || current.city, address: "", pincode: "", placeId: "", latitude: null, longitude: null, embedUrl: "" },
+    }));
+  };
+
+  const updateLocationCity = (event) => {
+    const city = event.target.value;
+    setFieldErrors((current) => ({ ...current, city: "" }));
+    setForm((current) => ({
+      ...current,
+      city,
+      locationRef: "",
+      locationId: "",
+      address: "",
+      latitude: null,
+      longitude: null,
+      map: { ...current.map, city, address: "", pincode: "", placeId: "", latitude: null, longitude: null, embedUrl: "" },
     }));
   };
 
@@ -2800,7 +2817,7 @@ function PropertyModal({ property, onClose, onSaved }) {
                 placeholder="Search location on Google Maps"
                 helperText={form.map.placeId ? `Selected: ${form.map.address}` : "Type a new area and city, or choose a Google suggestion for an exact pin."}
               />
-              <Field label="City" name="city" value={form.city} onChange={update} required error={fieldErrors.city} placeholder="City from Google Maps" />
+              <Field label="City" name="city" value={form.city} onChange={updateLocationCity} required error={fieldErrors.city} placeholder="Enter city" />
               <Field label="Map Address" name="map.address" value={form.map.address} onChange={update} placeholder="Full address for map and client coordination" />
               <Field label="Pincode" name="map.pincode" value={form.map.pincode} onChange={update} />
               <Field label="State" name="map.state" value={form.map.state} onChange={update} />
