@@ -1,25 +1,13 @@
-import { lazy, Suspense, useState, useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { trackAnalyticsEvent } from '../utils/analytics';
 
 const EnquiryForm = lazy(() => import('../pages/Enquiry'));
 
 export default function EnquiryModal({ isOpen, onClose }) {
-  const [isSubmitted, setIsSubmitted] = useState(false);
-
   useEffect(() => {
     if (isOpen) trackAnalyticsEvent("inquiry_form_opened", { metadata: { formType: "modal-enquiry" } });
   }, [isOpen]);
-
-  useEffect(() => {
-    if (isSubmitted) {
-      const timer = setTimeout(() => {
-        onClose();
-        setIsSubmitted(false);
-      }, 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [isSubmitted, onClose]);
 
   if (!isOpen) return null;
 
@@ -41,10 +29,7 @@ export default function EnquiryModal({ isOpen, onClose }) {
         
         <div className="h-full overflow-hidden">
           <Suspense fallback={<div className="flex h-full items-center justify-center text-sm font-bold text-slate-500">Loading enquiry form...</div>}>
-            <EnquiryForm
-              isModal={true}
-              onSubmitted={() => setIsSubmitted(true)}
-            />
+            <EnquiryForm isModal />
           </Suspense>
         </div>
       </div>
