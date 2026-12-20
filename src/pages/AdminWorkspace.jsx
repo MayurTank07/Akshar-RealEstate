@@ -5233,7 +5233,7 @@ function EnquiriesSection({ canDelete, canManage }) {
                 <td className="px-4 py-4 text-sm text-slate-600"><Calendar size={14} className="mr-1.5 inline text-slate-400" />{formatDate(item.createdAt)}</td>
                 <td className="px-4 py-4">{canManage ? <select value={item.status} onChange={(event) => updateStatus(item._id, event.target.value)} className={`rounded-full border-0 px-3 py-1 text-xs font-semibold ${statusClass(item.status)}`}><option value="new">New</option><option value="in-progress">In Progress</option><option value="closed">Closed</option></select> : <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusClass(item.status)}`}>{item.status}</span>}</td>
                 <td className="px-4 py-4"><span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusClass(item.conversionType || (item.status === "closed" ? "no-conversion" : ""))}`}>{item.conversionType ? labelize(item.conversionType) : item.status === "closed" ? "No Conversion" : "Open"}</span></td>
-                <td className="max-w-xs truncate px-4 py-4 text-sm text-slate-600">{item.message || "No message"}</td>
+                <td className="max-w-xs whitespace-pre-wrap wrap-anywhere px-4 py-4 text-sm text-slate-600">{item.message || "No message"}</td>
                 <td className="px-6 py-4 text-right">{canDelete && <button onClick={() => remove(item._id)} className="grid h-9 w-9 place-items-center rounded-lg text-red-500 transition hover:bg-red-50"><Trash2 size={17} /></button>}</td>
               </tr>
             ))}
@@ -5250,7 +5250,7 @@ function EnquiriesSection({ canDelete, canManage }) {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-bold text-slate-950">{item.name || "Buyer"}</p>
-                <p className="mt-0.5 text-xs text-slate-500">{item.email}</p>
+                <p className="mt-0.5 text-xs text-slate-500">{[item.phone, item.preferredContact, item.email].filter(Boolean).join(" · ")}</p>
               </div>
               {canManage ? (
                 <select value={item.status} onChange={(event) => updateStatus(item._id, event.target.value)} className={`shrink-0 rounded-full border-0 px-2.5 py-1 text-xs font-semibold ${statusClass(item.status)}`}><option value="new">New</option><option value="in-progress">In Progress</option><option value="closed">Closed</option></select>
@@ -5265,7 +5265,7 @@ function EnquiriesSection({ canDelete, canManage }) {
             </div>
             {stageControl(item)}
             {item.message && (
-              <p className="mt-3 line-clamp-2 text-sm text-slate-600">{item.message}</p>
+              <p className="mt-3 whitespace-pre-wrap wrap-anywhere text-sm text-slate-600">{item.message}</p>
             )}
             <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
               <span className="flex items-center gap-1.5 text-xs text-slate-500"><Calendar size={13} className="text-slate-400" />{formatDate(item.createdAt)}</span>
@@ -5400,7 +5400,7 @@ function ConversionModal({ enquiry, onClose, onSaved }) {
               <OwnerCell label="Budget" value={enquiry.budgetLabel || enquiry.budget || "Not specified"} />
               <OwnerCell label="Source" value={labelize(enquiry.source || "website")} />
             </div>
-            {enquiry.message && <p className="mt-4 rounded-xl bg-white/80 p-3 text-sm text-slate-600">{enquiry.message}</p>}
+            {enquiry.message && <p className="mt-4 whitespace-pre-wrap wrap-anywhere rounded-xl bg-white/80 p-3 text-sm text-slate-600">{enquiry.message}</p>}
           </div>
         </div>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
