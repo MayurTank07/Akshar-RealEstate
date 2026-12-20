@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Play, MapPin } from 'lucide-react';
 import Enquiry from '../pages/Enquiry';
-import { publicGoogleMapsEmbedUrl, publicMapLabel } from '../utils/googleMaps';
+import { publicGoogleMapsEmbedUrl, publicMapLabel, publicPropertyMap } from '../utils/googleMaps';
 import { PROPERTY_IMAGE_FALLBACK, propertyImageAlt, responsiveImageProps } from '../utils/imageSeo';
 import { trackPropertyEvent } from '../utils/analytics';
 import { formatINR } from '../utils/currency';
@@ -52,7 +52,8 @@ export default function PropertyInformation({ property }) {
   const companyName = broker.companyName || "";
   const initials = contactName.split(" ").map((item) => item[0]).join("").slice(0, 2).toUpperCase() || "AE";
   const videoThumb = property?.image || property?.gallery?.[0] || PROPERTY_IMAGE_FALLBACK;
-  const mapEmbedUrl = publicGoogleMapsEmbedUrl(property);
+  const publicMap = publicPropertyMap(property);
+  const mapEmbedUrl = publicGoogleMapsEmbedUrl(publicMap);
   const mapLabel = publicMapLabel(property);
   const [mapLoaded, setMapLoaded] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
@@ -138,11 +139,12 @@ export default function PropertyInformation({ property }) {
           <section>
             <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <h2 className="text-xl font-bold text-gray-900">Map View</h2>
-              <p className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm">
+              {mapLabel && <p className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm">
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-blue-600" />
                 <span className="truncate">{mapLabel}</span>
-              </p>
+              </p>}
             </div>
+            {publicMap?.city && <p className="mb-3 text-sm font-medium text-slate-600">City map of {publicMap.city}. Exact property pin unavailable.</p>}
             <div className="relative rounded-2xl overflow-hidden shadow-lg min-h-24">
               {mapEmbedUrl && !mapFailed ? (
                 <>
@@ -155,7 +157,7 @@ export default function PropertyInformation({ property }) {
                     </div>
                   )}
                   <iframe
-                    title={`${property?.title || "Property"} area map`}
+                    title={publicMap.city ? `${publicMap.city} city map` : `${property?.title || "Property"} location map`}
                     src={mapEmbedUrl}
                     className="h-[400px] w-full border-0"
                     loading="lazy"
@@ -174,8 +176,7 @@ export default function PropertyInformation({ property }) {
                 <div className="flex h-full w-full items-center justify-center bg-slate-100 p-6 text-center">
                   <div>
                     <MapPin className="mx-auto h-8 w-8 text-blue-600" />
-                    <p className="mt-3 text-sm font-bold text-slate-700">{mapFailed ? "Map could not be loaded right now." : "Map location is not available yet."}</p>
-                    <p className="mt-1 text-xs font-semibold text-slate-500">{mapLabel}</p>
+                    <p className="mt-3 text-sm font-bold text-slate-700">{mapFailed ? "Map could not be loaded right now." : "Exact property pin unavailable."}</p>
                   </div>
                 </div>
               )}

@@ -46,6 +46,7 @@ import { useStaffAuth } from "../contexts/useStaffAuth";
 import { useFormDraft } from "../hooks/useFormDraft";
 import { publicApi, staffApi, toQueryString } from "../services/api";
 import { amountToIndianCurrencyWords, formatINR, parseINRAmount, validateINRAmount } from "../utils/currency";
+import { isSupportedMapPin } from "../utils/googleMaps";
 import { displayPropertyCode, isReadablePropertyCode } from "../utils/propertyCode";
 import { defaultSectionsForProperty, propertySectionOptions, supportsStandaloneResidential } from "../utils/propertyTypeRules";
 import { defaultAboutContent, defaultContactContent, defaultHomeSectionsContent, defaultNavbarAreas, defaultTopLists, enabledSorted, normalizeAreaName } from "../config/navigationContent";
@@ -536,6 +537,8 @@ const propertyFieldSections = {
   locationId: "location",
   location: "location",
   city: "location",
+  "map.latitude": "location",
+  "map.longitude": "location",
   image: "media",
   gallery: "media",
   images: "media",
@@ -2075,6 +2078,7 @@ function AdvancedPropertyFilterSection({ scope }) {
 
 function PropertyModal({ property, onClose, onSaved }) {
   const { staffUser } = useStaffAuth();
+  const initialPin = property.map?.latitude != null || property.map?.longitude != null ? property.map : property;
   const initialPropertyCode = isReadablePropertyCode(property.propertyCode) ? String(property.propertyCode).trim().toUpperCase() : "";
   const [supervisors, setSupervisors] = useState([]);
   const [cmsOptions, setCmsOptions] = useState({ navbarAreas: defaultNavbarAreas, navbarTopLists: defaultTopLists });
@@ -2102,13 +2106,18 @@ function PropertyModal({ property, onClose, onSaved }) {
     propertyAge: property.propertyAge || property.ageOfProperty || "",
     assignedSupervisor: property.assignedSupervisor || property.assignedTo || "",
     address: property.address || property.map?.address || "",
-    latitude: property.latitude ?? property.map?.latitude ?? null,
-    longitude: property.longitude ?? property.map?.longitude ?? null,
+    latitude: initialPin.latitude ?? null,
+    longitude: initialPin.longitude ?? null,
     ownerSellerName: property.ownerSellerName || (property.ownerName && property.ownerName !== "Akshar Estate" ? property.ownerName : ""),
     propertyCode: initialPropertyCode,
     measurement: { ...emptyProperty.measurement, ...(property.measurement || {}) },
     contact: { ...emptyProperty.contact, ...(property.contact || {}) },
-    map: { ...emptyProperty.map, ...(property.map || {}) },
+    map: {
+      ...emptyProperty.map,
+      ...property.map,
+      latitude: initialPin.latitude ?? null,
+      longitude: initialPin.longitude ?? null,
+    },
     seo: { ...emptyProperty.seo, ...(property.seo || {}) },
     bungalowDetails: { ...emptyBungalowDetails, ...(property.bungalowDetails || {}) },
     amenities: property.amenities || [],
@@ -2349,6 +2358,15 @@ function PropertyModal({ property, onClose, onSaved }) {
     }
     const rawValue = name === "propertyCode" ? value.toUpperCase() : value;
     const nextValue = type === "checkbox" ? checked : PROPERTY_NUMBER_FIELDS.has(name) ? (rawValue === "" ? null : Number(rawValue)) : rawValue;
+    if (name === "map.latitude" || name === "map.longitude") {
+      const coordinate = name === "map.latitude" ? "latitude" : "longitude";
+      setForm((current) => ({
+        ...current,
+        [coordinate]: nextValue,
+        map: { ...current.map, [coordinate]: nextValue, placeId: "", embedUrl: "" },
+      }));
+      return;
+    }
     updatePath(name, nextValue);
     if (name === "beds") updatePath("bhk", nextValue || 0);
     if (name === "type") updatePath("propertyType", rawValue);
@@ -2572,6 +2590,15 @@ function PropertyModal({ property, onClose, onSaved }) {
     const missingFields = Object.fromEntries(requiredFields.filter(([name]) => !String(nextForm[name] || "").trim()).map(([name, label]) => [name, `${label} is required.`]));
     if (Object.keys(missingFields).length) {
       showValidationErrors(missingFields);
+      await propertyDraft.saveNow();
+      return false;
+    }
+    const { latitude, longitude } = nextForm.map;
+    const pinChanged = (latitude ?? null) !== (initialPin.latitude ?? null) ||
+      (longitude ?? null) !== (initialPin.longitude ?? null);
+    if (pinChanged && (latitude != null || longitude != null) && !isSupportedMapPin(latitude, longitude)) {
+      const message = "Enter both coordinates for a location in India or leave both blank.";
+      showValidationErrors({ "map.latitude": message, "map.longitude": message });
       await propertyDraft.saveNow();
       return false;
     }
@@ -2804,7 +2831,7 @@ function PropertyModal({ property, onClose, onSaved }) {
           )}
 
           {sectionEnabled("location") && (
-          <FormSection title="Location" subtitle="Search for a location or type a custom area and city for the property map.">
+          <FormSection title="Location" subtitle="Search or type an area and city. Add latitude and longitude to show the exact property pin.">
             <div className="grid gap-4 md:grid-cols-2">
               <LocationAutocompleteField
                 label="Area / Location"
@@ -2818,6 +2845,8 @@ function PropertyModal({ property, onClose, onSaved }) {
                 helperText={form.map.placeId ? `Selected: ${form.map.address}` : "Choose a suggestion or enter a custom location."}
               />
               <Field label="City" name="city" value={form.city} onChange={updateLocationCity} required error={fieldErrors.city} placeholder="Enter city" />
+              <Field label="Latitude" name="map.latitude" type="number" step="any" value={form.map.latitude ?? ""} onChange={update} error={fieldErrors["map.latitude"]} />
+              <Field label="Longitude" name="map.longitude" type="number" step="any" value={form.map.longitude ?? ""} onChange={update} error={fieldErrors["map.longitude"]} />
               <Field label="Map Address" name="map.address" value={form.map.address} onChange={update} placeholder="Full address for map and client coordination" />
               <Field label="Pincode" name="map.pincode" value={form.map.pincode} onChange={update} />
               <Field label="State" name="map.state" value={form.map.state} onChange={update} />
@@ -3142,8 +3171,6 @@ function PropertyModal({ property, onClose, onSaved }) {
               <Field label="Contact Email" name="contact.email" type="email" value={form.contact.email} onChange={update} />
               <Field label="Map Area" name="map.area" value={form.map.area} onChange={update} />
               <Field label="Map City" name="map.city" value={form.map.city} onChange={update} />
-              <Field label="Latitude" name="map.latitude" type="number" value={form.map.latitude ?? ""} onChange={update} />
-              <Field label="Longitude" name="map.longitude" type="number" value={form.map.longitude ?? ""} onChange={update} />
               <Field label="Google Place ID" name="map.placeId" value={form.map.placeId} onChange={update} />
               <label className="md:col-span-3">
                 <span className="wf-label">Status / Closing Notes</span>
@@ -3498,11 +3525,11 @@ function FormFooterActions({ onCancel, disabled, cancelLabel = "Cancel", submitL
   );
 }
 
-function Field({ label, name, value, onChange, type = "text", required = false, placeholder = "", helperText = "", error = "" }) {
+function Field({ label, name, value, onChange, type = "text", step, required = false, placeholder = "", helperText = "", error = "" }) {
   return (
     <label data-field-name={name}>
       <span className="wf-label">{label}{required && <span className="ml-1 text-red-500">*</span>}</span>
-      <input className={`wf-input ${error ? "border-red-300 bg-red-50/30" : ""}`} name={name} type={type} value={value ?? ""} onChange={onChange} required={required} placeholder={placeholder} aria-invalid={Boolean(error)} />
+      <input className={`wf-input ${error ? "border-red-300 bg-red-50/30" : ""}`} name={name} type={type} step={step} value={value ?? ""} onChange={onChange} required={required} placeholder={placeholder} aria-invalid={Boolean(error)} />
       {(error || helperText) && <span className={`mt-1.5 block text-xs font-semibold ${error ? "text-red-600" : "text-slate-400"}`}>{error || helperText}</span>}
     </label>
   );
