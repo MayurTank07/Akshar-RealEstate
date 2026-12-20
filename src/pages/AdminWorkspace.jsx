@@ -625,30 +625,10 @@ function labelize(value) {
     .join(" ");
 }
 
-function locationDisplayName(location = {}) {
-  return [location.name, location.gujaratiName].filter(Boolean).join(" / ");
-}
-
-function locationOption(location = {}) {
-  return {
-    label: locationDisplayName(location),
-    value: location._id || location.id || "",
-    description: [
-      location.city && location.city !== location.name ? location.city : "",
-      location.locationType ? labelize(location.locationType) : "",
-      location.verificationStatus === "needsVerification" ? "Needs verification" : "",
-    ].filter(Boolean).join(" · "),
-  };
-}
-
 function masterLocationId(value) {
   if (!value) return "";
   if (typeof value === "object") return value._id || value.id || "";
   return value;
-}
-
-function findMasterLocation(locations = [], id = "") {
-  return locations.find((location) => String(location._id || location.id) === String(id));
 }
 
 function seoLengthTone(value = "", min = 0, max = 999) {
@@ -2099,7 +2079,6 @@ function PropertyModal({ property, onClose, onSaved }) {
   const [supervisors, setSupervisors] = useState([]);
   const [cmsOptions, setCmsOptions] = useState({ navbarAreas: defaultNavbarAreas, navbarTopLists: defaultTopLists });
   const [masterOptions, setMasterOptions] = useState(propertyOptionGroups);
-  const [masterLocations, setMasterLocations] = useState([]);
   const [form, setForm] = useState(() => ({
     ...emptyProperty,
     ...property,
@@ -2172,18 +2151,6 @@ function PropertyModal({ property, onClose, onSaved }) {
   }, []);
 
   useEffect(() => {
-    let active = true;
-    staffApi.locations({ active: "true", refreshCounts: "true" })
-      .then((response) => {
-        if (active) setMasterLocations(response.data || []);
-      })
-      .catch(() => setError("Unable to load the master location list. Property location selection is required before saving."));
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
     if (staffUser.role !== "admin") return;
     let active = true;
     staffApi.staff().then((response) => {
@@ -2211,18 +2178,10 @@ function PropertyModal({ property, onClose, onSaved }) {
     };
   }, []);
 
-  const areaOptions = useMemo(() => masterLocations.map(locationOption).filter((item) => item.value), [masterLocations]);
   const topProjectOptions = useMemo(() => enabledSorted(cmsOptions.navbarTopLists, "project").map((item) => item.title).filter(Boolean), [cmsOptions.navbarTopLists]);
   const topDeveloperOptions = useMemo(() => enabledSorted(cmsOptions.navbarTopLists, "developer").map((item) => item.title).filter(Boolean), [cmsOptions.navbarTopLists]);
   const developerOptions = useMemo(() => [...new Set([...(masterOptions.developers || []), ...topDeveloperOptions])], [masterOptions.developers, topDeveloperOptions]);
   const projectOptions = useMemo(() => [...new Set([...(masterOptions.projects || []), ...topProjectOptions])], [masterOptions.projects, topProjectOptions]);
-  const cityOptions = useMemo(() => {
-    const masterCities = masterLocations
-      .filter((item) => item.locationType === "city" || (item.city && item.city === item.name))
-      .map((item) => item.name)
-      .filter(Boolean);
-    return [...new Set([...masterCities, ...(masterOptions.cities || []), ...cmsOptions.navbarAreas.map((item) => (typeof item === "object" ? item.city : "Ahmedabad")).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
-  }, [cmsOptions.navbarAreas, masterLocations, masterOptions.cities]);
   const measurementUnitOptions = useMemo(() => buildMeasurementUnitOptions(masterOptions.measurementUnits || []), [masterOptions.measurementUnits]);
   const activeSections = useMemo(() => enabledSectionSet(enabledSections), [enabledSections]);
   const sectionEnabled = useCallback((sectionKey) => activeSections.has(sectionKey), [activeSections]);
@@ -2316,32 +2275,46 @@ function PropertyModal({ property, onClose, onSaved }) {
     });
   };
 
-  const selectMasterLocation = (event) => {
-    const locationRef = event.target.value;
-    const selectedLocation = findMasterLocation(masterLocations, locationRef);
-    setFieldErrors((current) => {
-      const next = { ...current };
-      delete next.locationRef;
-      delete next.location;
-      return next;
-    });
-    if (!selectedLocation) {
-      updatePath("locationRef", "");
-      updatePath("locationId", "");
-      updatePath("location", "");
-      return;
-    }
-    const nextCity = selectedLocation.city || form.city || "";
-    updatePath("locationRef", selectedLocation._id);
-    updatePath("locationId", selectedLocation._id);
-    updatePath("location", selectedLocation.name);
-    if (nextCity) updatePath("city", nextCity);
-    updatePath("map.area", selectedLocation.name);
-    if (nextCity) updatePath("map.city", nextCity);
-    updatePath("map.state", selectedLocation.state || form.map?.state || "Gujarat");
-    updatePath("map.pincode", selectedLocation.pinCode || form.map?.pincode || "");
-    updatePath("map.latitude", selectedLocation.latitude ?? form.map?.latitude ?? null);
-    updatePath("map.longitude", selectedLocation.longitude ?? form.map?.longitude ?? null);
+  const selectGooglePlace = (place) => {
+    setFieldErrors((current) => ({ ...current, location: "", locationRef: "", city: "" }));
+    setForm((current) => ({
+      ...current,
+      location: place.area || place.address,
+      city: place.city || current.city,
+      locationRef: "",
+      locationId: "",
+      latitude: place.lat,
+      longitude: place.lng,
+      map: {
+        ...current.map,
+        area: place.area || place.address,
+        city: place.city || current.city,
+        address: place.address,
+        state: place.state || current.map.state,
+        pincode: place.pincode || current.map.pincode,
+        latitude: place.lat,
+        longitude: place.lng,
+        placeId: place.placeId,
+        embedUrl: "",
+      },
+    }));
+  };
+
+  const updateGoogleLocation = (event) => {
+    const value = event.target.value;
+    const parts = value.split(",").map((part) => part.trim()).filter(Boolean);
+    const typedCity = parts.length > 1 ? parts.at(-1) : "";
+    const typedArea = parts.length > 1 ? parts.slice(0, -1).join(", ") : value;
+    setForm((current) => ({
+      ...current,
+      location: value,
+      city: typedCity || current.city,
+      locationRef: "",
+      locationId: "",
+      latitude: null,
+      longitude: null,
+      map: { ...current.map, area: typedArea, city: typedCity || current.city, address: "", placeId: "", latitude: null, longitude: null, embedUrl: "" },
+    }));
   };
 
   const update = (event) => {
@@ -2570,7 +2543,7 @@ function PropertyModal({ property, onClose, onSaved }) {
     setNotice("");
     const requiredFields = [
       ["title", "Property title"],
-      ["locationRef", "Master location"],
+      ["location", "Location"],
       ["city", "City"],
       ["type", "Property type"],
       ["category", "Property category"],
@@ -2814,30 +2787,20 @@ function PropertyModal({ property, onClose, onSaved }) {
           )}
 
           {sectionEnabled("location") && (
-          <FormSection title="Location" subtitle="Choose from the master location database. New or uncertain spellings must be verified before they become reusable.">
+          <FormSection title="Location" subtitle="Type any location or choose a Google Maps suggestion. The entered area and city appear on the property map.">
             <div className="grid gap-4 md:grid-cols-2">
-              <SearchableDropdown
+              <LocationAutocompleteField
                 label="Area / Location"
-                name="locationRef"
-                value={form.locationRef}
-                options={areaOptions}
-                onChange={selectMasterLocation}
+                name="location"
+                value={form.location}
+                onChange={updateGoogleLocation}
+                onPlaceSelect={selectGooglePlace}
                 required
                 error={fieldErrors.locationRef || fieldErrors.location}
-                placeholder="Search master location"
-                helperText={form.location ? `Selected: ${form.location}` : "Supervisors cannot create arbitrary location spellings."}
+                placeholder="Search location on Google Maps"
+                helperText={form.map.placeId ? `Selected: ${form.map.address}` : "Type a new area and city, or choose a Google suggestion for an exact pin."}
               />
-              <SearchableDropdown
-                label="City"
-                name="city"
-                value={form.city}
-                options={cityOptions.map((city) => ({ label: city, value: city }))}
-                onChange={update}
-                required
-                error={fieldErrors.city}
-                placeholder="Select City"
-                helperText="Use the approved city spelling from the master list."
-              />
+              <Field label="City" name="city" value={form.city} onChange={update} required error={fieldErrors.city} placeholder="City from Google Maps" />
               <Field label="Map Address" name="map.address" value={form.map.address} onChange={update} placeholder="Full address for map and client coordination" />
               <Field label="Pincode" name="map.pincode" value={form.map.pincode} onChange={update} />
               <Field label="State" name="map.state" value={form.map.state} onChange={update} />
@@ -3965,8 +3928,12 @@ function loadGoogleMapsPlaces() {
   return window.__aksharGoogleMapsPromise;
 }
 
-function LocationAutocompleteField({ label, name, value, options = [], onChange, onPlaceSelect, required = false, placeholder = "Search location", helperText = "", error = "", masterGroup, onAddOption }) {
+function LocationAutocompleteField({ label, name, value, onChange, onPlaceSelect, required = false, placeholder = "Search location", helperText = "", error = "" }) {
   const inputRef = useRef(null);
+  const callbacksRef = useRef({ onChange, onPlaceSelect });
+  useEffect(() => {
+    callbacksRef.current = { onChange, onPlaceSelect };
+  }, [onChange, onPlaceSelect]);
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
   const [mapsReady, setMapsReady] = useState(false);
   const [mapsError, setMapsError] = useState(() => (apiKey ? "" : "Manual mode: add VITE_GOOGLE_MAPS_API_KEY to enable Google suggestions."));
@@ -4007,20 +3974,11 @@ function LocationAutocompleteField({ label, name, value, options = [], onChange,
     const listener = autocomplete.addListener("place_changed", () => {
       const place = autocomplete.getPlace();
       const parsed = parseGooglePlace(place);
-      onChange({ target: { name, value: parsed.area || parsed.address, type: "text" } });
-      onPlaceSelect?.(parsed);
+      callbacksRef.current.onChange({ target: { name, value: parsed.area || parsed.address, type: "text" } });
+      callbacksRef.current.onPlaceSelect?.(parsed);
     });
     return () => listener?.remove?.();
-  }, [mapsReady, name, onChange, onPlaceSelect]);
-
-  if (!apiKey || mapsError) {
-    return (
-      <div>
-        <SearchableDropdown label={label} name={name} value={value} options={options} onChange={onChange} required={required} placeholder={placeholder} helperText={helperText} error={error} masterGroup={masterGroup} onAddOption={onAddOption} allowCustom />
-        {mapsError && <p className="mt-1 text-xs font-semibold text-slate-400">{mapsError}</p>}
-      </div>
-    );
-  }
+  }, [mapsReady, name]);
 
   return (
     <label data-field-name={name}>
@@ -4028,17 +3986,19 @@ function LocationAutocompleteField({ label, name, value, options = [], onChange,
       <div className={`flex h-12 items-center gap-2 rounded-xl border bg-white px-3 shadow-sm transition focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-100 ${error ? "border-red-300" : "border-slate-200"}`}>
         <MapPin size={17} className="shrink-0 text-slate-400" />
         <input
+          key={mapsError ? "manual-location" : "google-location"}
           ref={inputRef}
           className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400"
           name={name}
           value={value || ""}
           onChange={onChange}
           required={required}
-          placeholder={mapsReady ? placeholder : "Loading Google location search..."}
+          placeholder={placeholder}
           aria-invalid={Boolean(error)}
         />
       </div>
       {(error || helperText) && <span className={`mt-1.5 block text-xs font-semibold ${error ? "text-red-600" : "text-slate-400"}`}>{error || helperText}</span>}
+      {mapsError && <span className="mt-1 block text-xs font-semibold text-slate-500">{mapsError} You can still type a new location.</span>}
     </label>
   );
 }
