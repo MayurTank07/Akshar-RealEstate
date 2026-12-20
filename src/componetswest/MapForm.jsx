@@ -54,7 +54,7 @@ export default function PropertyInformation({ property }) {
   const videoThumb = property?.image || property?.gallery?.[0] || PROPERTY_IMAGE_FALLBACK;
   const publicMap = publicPropertyMap(property);
   const mapEmbedUrl = publicGoogleMapsEmbedUrl(publicMap);
-  const mapLabel = publicMapLabel(property);
+  const mapLabel = publicMap?.city || publicMapLabel(property);
   const [mapLoaded, setMapLoaded] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
   const videoUrl = String(property?.videoUrl || "").trim();

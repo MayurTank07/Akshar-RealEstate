@@ -2,7 +2,12 @@ const cityMapNames = new Map([
   ["ahmedabad", "Ahmedabad"],
   ["gandhinagar", "Gandhinagar"],
   ["viramgam", "Viramgam"],
+  ["vigagam", "Viramgam"],
 ]);
+
+function cityMapName(value) {
+  return cityMapNames.get(String(value || "").trim().toLowerCase());
+}
 
 // Broad bounds for listings in India. Reject missing values and obvious data entry errors.
 export function isSupportedMapPin(latitude, longitude) {
@@ -19,7 +24,10 @@ export function publicPropertyMap(property = {}) {
     return { query: `${latitude},${longitude}`, zoom: 16, city: "" };
   }
 
-  const city = cityMapNames.get(String(property.city || map.city || "").trim().toLowerCase());
+  const [area, ...addressParts] = String(property.location || map.area || "").split(",");
+  const city = cityMapName(area)
+    || cityMapName(property.city || map.city)
+    || addressParts.map(cityMapName).filter(Boolean).at(-1);
   return city ? { query: `${city}, Gujarat, India`, zoom: 12, city } : null;
 }
 
