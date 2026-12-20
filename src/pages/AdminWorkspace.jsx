@@ -2079,6 +2079,7 @@ function AdvancedPropertyFilterSection({ scope }) {
 function PropertyModal({ property, onClose, onSaved }) {
   const { staffUser } = useStaffAuth();
   const initialPin = property.map?.latitude != null || property.map?.longitude != null ? property.map : property;
+  const initialSeoTitle = property.seoTitle || property.seo?.metaTitle || "";
   const initialPropertyCode = isReadablePropertyCode(property.propertyCode) ? String(property.propertyCode).trim().toUpperCase() : "";
   const [supervisors, setSupervisors] = useState([]);
   const [cmsOptions, setCmsOptions] = useState({ navbarAreas: defaultNavbarAreas, navbarTopLists: defaultTopLists });
@@ -2089,7 +2090,7 @@ function PropertyModal({ property, onClose, onSaved }) {
     locationRef: masterLocationId(property.locationRef || property.locationMaster),
     locationId: masterLocationId(property.locationId || property.locationRef || property.locationMaster),
     slug: property.slug || property.seo?.slug || "",
-    seoTitle: property.seoTitle || property.seo?.metaTitle || "",
+    seoTitle: initialSeoTitle,
     metaDescription: property.metaDescription || property.seo?.metaDescription || "",
     canonicalUrl: property.canonicalUrl || "",
     propertyType: property.propertyType || property.type || "",
@@ -2690,7 +2691,8 @@ function PropertyModal({ property, onClose, onSaved }) {
         ...nextForm,
         ...cleanedForm,
         slug: nextForm.slug || nextForm.seo?.slug || "",
-        seoTitle: nextForm.seoTitle || nextForm.seo?.metaTitle || "",
+        seoTitle: nextForm.seoTitle !== initialSeoTitle ? nextForm.seoTitle : "",
+        seo: { ...nextForm.seo, metaTitle: "" },
         metaDescription: nextForm.metaDescription || nextForm.seo?.metaDescription || "",
         canonicalUrl: nextForm.canonicalUrl || "",
         propertyType: nextForm.propertyType || nextForm.type,

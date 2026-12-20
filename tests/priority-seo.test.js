@@ -220,6 +220,19 @@ test("all nine priority listings have unique, indexable, answer-ready property p
   assert.doesNotMatch(sitemap.body, /inactive-test-listing-9999/);
 });
 
+test("an updated property location takes precedence over editorial SEO for the old location", async (t) => {
+  const original = listings.find(({ propertyCode }) => propertyCode === "AETP-AHMD-0068");
+  const updated = { ...original, location: "Palaj", city: "Gandhinagar", seoTitle: "Agriculture Land for Sale in Palaj, Gandhinagar" };
+  const previousFetch = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (input, options) => {
+    if (new URL(input).pathname.endsWith(`/slug/${original.slug}`)) return Response.json({ data: updated });
+    return previousFetch(input, options);
+  });
+  const page = await render(propertyRoute, `/property/${original.slug}`);
+  assert.equal(page.status, 200);
+  assert.equal(page.body.match(/<title>(.*?)<\/title>/)?.[1], updated.seoTitle);
+});
+
 test("temporary errors are retryable and confirmed lifecycle outcomes are retained", async (t) => {
   const upstream = t.mock.method(globalThis, "fetch");
   for (const status of [404, 410, 500, 429]) {

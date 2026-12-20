@@ -1,6 +1,7 @@
 const PRIORITY_PROPERTY_SEO = {
   "AETP-AHMD-0068": {
     priority: 1,
+    location: "Viramgam", city: "Viramgam",
     heading: "2000 Sq Yard Agricultural Land for Sale in Viramgam",
     landingPath: "/agricultural-land-for-sale/viramgam",
     title: "2000 Sq Yard Agricultural Land in Viramgam | ₹45 Lakh",
@@ -9,6 +10,7 @@ const PRIORITY_PROPERTY_SEO = {
   },
   "AETP-GNR-0029": {
     priority: 2,
+    location: "Dashela", city: "Gandhinagar",
     heading: "6 Vigha Agricultural Land for Sale in Dashela",
     landingPath: "/agricultural-land-for-sale/dashela",
     title: "6 Vigha Agricultural Land in Dashela | ₹24 Cr",
@@ -17,6 +19,7 @@ const PRIORITY_PROPERTY_SEO = {
   },
   "AETP-AHMD-0069": {
     priority: 3,
+    location: "Ahmedabad", city: "Ahmedabad",
     heading: "1360 Sq Yard Plot for Sale in Ahmedabad",
     landingPath: "/plots-for-sale/ahmedabad",
     title: "1360 Sq Yard Plot for Sale in Ahmedabad | ₹85 Lakh",
@@ -25,6 +28,7 @@ const PRIORITY_PROPERTY_SEO = {
   },
   "AETP-GNR-0028": {
     priority: 4,
+    location: "Jhakhora", city: "Gandhinagar",
     heading: "5.4 Vigha Agricultural Land for Sale in Jhakhora",
     landingPath: "/agricultural-land-for-sale/jhakhora",
     title: "5.4 Vigha Agricultural Land in Jhakhora | ₹11 Cr",
@@ -33,6 +37,7 @@ const PRIORITY_PROPERTY_SEO = {
   },
   "AETP-GNR-0027": {
     priority: 5,
+    location: "Dhanap", city: "Gandhinagar",
     heading: "2 Vigha Agricultural Land for Sale in Dhanap",
     landingPath: "/agricultural-land-for-sale/dhanap",
     title: "2 Vigha Agricultural Land in Dhanap | ₹9 Cr",
@@ -41,6 +46,7 @@ const PRIORITY_PROPERTY_SEO = {
   },
   "AETP-GNR-0025": {
     priority: 6,
+    location: "Palaj", city: "Gandhinagar",
     heading: "160 Sq Yard Residential NA Plot for Sale in Palaj",
     landingPath: "/plots-for-sale/palaj",
     title: "160 Sq Yard NA Plot for Sale in Palaj | ₹85 Lakh",
@@ -49,6 +55,7 @@ const PRIORITY_PROPERTY_SEO = {
   },
   "AETP-GNR-0067": {
     priority: 7,
+    location: "Palaj", city: "Gandhinagar",
     heading: "4 BHK Apartment for Sale in Palaj, Gandhinagar",
     landingPath: "/properties-for-sale/gandhinagar/palaj/4-bhk",
     title: "4 BHK Apartment in Palaj, Gandhinagar | ₹1.29 Cr",
@@ -57,6 +64,7 @@ const PRIORITY_PROPERTY_SEO = {
   },
   "AETP-GNR-0021": {
     priority: 8,
+    location: "Gandhinagar", city: "Gandhinagar",
     heading: "1.61 Vigha Agricultural Land for Sale in Gandhinagar",
     landingPath: "/agricultural-land-for-sale/gandhinagar",
     title: "1.61 Vigha Agricultural Land in Gandhinagar | ₹2.85 Cr",
@@ -65,6 +73,7 @@ const PRIORITY_PROPERTY_SEO = {
   },
   "AETP-VIRA-0072": {
     priority: 9,
+    location: "Viramgam", city: "Viramgam",
     heading: "500 Sq Yard Plot for Sale in Viramgam",
     landingPath: "/plots-for-sale/viramgam",
     title: "500 Sq Yard Plot for Sale in Viramgam | ₹17.5 Lakh",
@@ -74,7 +83,12 @@ const PRIORITY_PROPERTY_SEO = {
 };
 
 export function priorityPropertySeo(property = {}) {
-  return PRIORITY_PROPERTY_SEO[String(property.propertyCode || "").trim()] || null;
+  const seo = PRIORITY_PROPERTY_SEO[String(property.propertyCode || "").trim()];
+  if (!seo) return null;
+  const normalize = (value) => String(value || "").trim().toLowerCase();
+  return normalize(property.location) === normalize(seo.location) && normalize(property.city) === normalize(seo.city)
+    ? seo
+    : null;
 }
 
 export function priorityPropertyCodes() {
