@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Check, Copy, MapPin, MessageCircle, Phone, ChevronRight, Share2, X
@@ -10,9 +10,10 @@ import { supportsRooms } from '../utils/propertyTypeRules';
 import useAuth from '../contexts/useAuth';
 import { PROPERTY_IMAGE_FALLBACK, propertyHeroImage, propertyImageAlt, responsiveImageProps } from '../utils/imageSeo';
 import { trackPropertyEvent } from '../utils/analytics';
-import { generateWhatsAppShareLink, propertyWhatsAppShareMessage } from '../utils/whatsapp';
+import { generateWhatsAppShareLink, prepareListingPhoto, propertyWhatsAppShareMessage } from '../utils/whatsapp';
 import { priorityPropertySeo } from '../config/priorityPropertySeo';
 import { getPropertyCityLocalityPage, slugifyLocation } from '../config/locationLandingPages';
+import { SITE_ORIGIN } from '../config/businessInfo';
 
 function telHref(phoneNumber = "") {
   const normalized = String(phoneNumber || "").replace(/[^\d+]/g, "");
@@ -28,31 +29,36 @@ function lifecycleLabel(property) {
   return property?.propertyStatus || (status ? status.charAt(0).toUpperCase() + status.slice(1) : "Ready");
 }
 
-function shareFileName(title = "property") {
-  const slug = String(title || "property").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  return `${slug || "property"}-akshar-estate.jpg`;
-}
-
-async function imageShareFile(imageUrl, title) {
-  if (!imageUrl || typeof File === "undefined") return null;
-  const response = await fetch(imageUrl, { mode: "cors" });
-  if (!response.ok) return null;
-  const blob = await response.blob();
-  if (!blob.type.startsWith("image/")) return null;
-  return new File([blob], shareFileName(title), { type: blob.type || "image/jpeg" });
-}
-
 const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => {
   const [selectedImage, setSelectedImage] = useState(0);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
+  const [preparedPhoto, setPreparedPhoto] = useState(null);
+  const [shareError, setShareError] = useState("");
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const images = Array.from(new Set([property?.image, ...(property?.gallery || [])].filter(Boolean)));
+  const title = property?.title || "Property";
+  const images = useMemo(() => Array.from(new Set([property?.image, ...(property?.gallery || []), ...(property?.images || [])].filter(Boolean))), [property]);
   const galleryImages = images.length ? images : [PROPERTY_IMAGE_FALLBACK];
   const activeImage = galleryImages[selectedImage] || galleryImages[0];
+  const sharePhotoUrl = images.length ? activeImage : "";
+  const supportsFileShare = typeof window !== "undefined" && Boolean(navigator.share && navigator.canShare);
+  const photoMatches = preparedPhoto?.url === sharePhotoUrl && preparedPhoto?.title === title;
+  const sharePhoto = photoMatches ? preparedPhoto.file : null;
+  const preparingPhoto = supportsFileShare && Boolean(sharePhotoUrl) && !photoMatches;
+  const canSharePhoto = Boolean(sharePhoto && navigator.canShare?.({ files: [sharePhoto] }));
+
+  useEffect(() => {
+    if (!shareOpen || !supportsFileShare || !sharePhotoUrl || photoMatches) return;
+    const controller = new AbortController();
+    const savePhoto = (file) => {
+      if (!controller.signal.aborted) setPreparedPhoto({ url: sharePhotoUrl, title, file });
+    };
+    prepareListingPhoto([sharePhotoUrl, ...images], title, controller.signal).then(savePhoto);
+    return () => controller.abort();
+  }, [images, photoMatches, shareOpen, sharePhotoUrl, supportsFileShare, title]);
 
   const handleCall = () => {
     trackPropertyEvent("call_button_clicked", property);
@@ -73,34 +79,27 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
     onWhatsAppEnquiry?.();
   };
 
-  const shareUrl = `${typeof window === "undefined" ? "https://www.aksharestate.in" : window.location.origin}/property/${property?.slug || property?._id || ""}`;
+  const shareUrl = `${SITE_ORIGIN}/property/${encodeURIComponent(property?.slug || property?._id || "")}`;
   const shareMessage = propertyWhatsAppShareMessage(property, { url: shareUrl });
   const whatsappShareLink = generateWhatsAppShareLink(shareMessage);
 
   const shareWithMedia = async (shareMethod) => {
+    setShareError("");
     try {
-      const file = await imageShareFile(activeImage, title);
-      if (file && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title,
-          text: shareMessage,
-        });
-        trackPropertyEvent("property_shared", property, { shareMethod });
-        setShareOpen(false);
-        return true;
+      await navigator.share({ files: [sharePhoto], title, text: shareMessage });
+      trackPropertyEvent("property_shared", property, { shareMethod });
+      setShareOpen(false);
+    } catch (error) {
+      if (error?.name !== "AbortError") {
+        if (import.meta.env.DEV) console.warn("Could not open the native photo share sheet", error);
+        setShareError("Couldn’t open sharing with the photo. Try again.");
       }
-    } catch {
-      // Some browsers/apps block cross-origin image sharing or file handoff.
     }
-    return false;
   };
 
   const handleNativeShare = async () => {
+    if (canSharePhoto) return shareWithMedia("native-media");
     try {
-      if (navigator.share && await shareWithMedia("native-media")) {
-        return;
-      }
       if (navigator.share) {
         await navigator.share({ title, text: shareMessage, url: shareUrl });
         trackPropertyEvent("property_shared", property, { shareMethod: "native" });
@@ -115,10 +114,8 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
     }
   };
 
-  const handleWhatsAppShare = async () => {
-    if (navigator.share && await shareWithMedia("whatsapp-media")) {
-      return;
-    }
+  const handleWhatsAppShare = () => {
+    if (canSharePhoto) return shareWithMedia("whatsapp-media");
     window.open(whatsappShareLink, "_blank", "noopener,noreferrer");
     trackPropertyEvent("property_shared", property, { shareMethod: "whatsapp" });
     setShareOpen(false);
@@ -132,7 +129,6 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
     window.setTimeout(() => setShareCopied(false), 1800);
   };
 
-  const title = property?.title || "Property";
   const propertyLocation = /^https?:\/\//i.test(String(property?.location || "")) ? property?.city || "Gujarat" : property?.location || property?.city || "";
   const cityLocalityPage = getPropertyCityLocalityPage(property?.city);
   const price = property?.priceAmount || property?.price ? formatINR(property.priceAmount || property.price) : "Price on request";
@@ -189,7 +185,11 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
               <div className="relative">
                 <button
                   type="button"
-                  onClick={() => setShareOpen((current) => !current)}
+                  onClick={() => {
+                    setShareError("");
+                    if (!shareOpen && !preparedPhoto?.file) setPreparedPhoto(null);
+                    setShareOpen((current) => !current);
+                  }}
                   className="wf-btn w-full bg-slate-900 text-white hover:bg-slate-800 md:w-auto"
                   aria-expanded={shareOpen}
                   aria-haspopup="dialog"
@@ -201,17 +201,19 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="text-sm font-black text-slate-950">Share Property</p>
-                        <p className="mt-1 text-xs font-semibold leading-5 text-slate-500">Share the property photo as media with price, area and contact details.</p>
+                        <p className="mt-1 text-xs font-semibold leading-5 text-slate-500">
+                          {preparingPhoto ? "Getting the selected property photo ready." : canSharePhoto ? "Choose WhatsApp, then My Status to share the photo and caption." : "Text sharing is available here."}
+                        </p>
                       </div>
                       <button type="button" onClick={() => setShareOpen(false)} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close share options">
                         <X size={16} />
                       </button>
                     </div>
                     <div className="mt-4 grid gap-2">
-                      <button type="button" onClick={handleWhatsAppShare} className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-800">
-                        <MessageCircle size={17} /> Share on WhatsApp
+                      <button type="button" onClick={handleWhatsAppShare} disabled={preparingPhoto} className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:opacity-60">
+                        <MessageCircle size={17} /> {preparingPhoto ? "Preparing photo…" : canSharePhoto ? "Share on WhatsApp" : "Share text on WhatsApp"}
                       </button>
-                      <button type="button" onClick={handleNativeShare} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50">
+                      <button type="button" onClick={handleNativeShare} disabled={preparingPhoto} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60">
                         <Share2 size={17} /> Native Share
                       </button>
                       <button type="button" onClick={copyShareMessage} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50">
@@ -219,6 +221,7 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
                         {shareCopied ? "Copied" : "Copy Details"}
                       </button>
                     </div>
+                    {shareError && <p role="alert" className="mt-3 text-sm text-red-700">{shareError}</p>}
                   </div>
                 )}
               </div>
