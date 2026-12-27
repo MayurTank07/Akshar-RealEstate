@@ -1,3 +1,4 @@
+import { publicLocalities, publicCategories, isRentalListing } from "../utils/publicPropertyFilters";
 import { propertyMatchesPage, isSaleProperty, readInventory, shortlistLocality, shortlistType } from "../utils/saleInventory";
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
@@ -37,37 +38,6 @@ function optionValues(options = {}) {
 
 function uniqueSorted(...groups) {
   return [...new Set(groups.flat().filter(Boolean).map(String).filter((value) => !/^https?:\/\//i.test(value)))].sort((a, b) => a.localeCompare(b));
-}
-
-function propertyDealText(property = {}) {
-  return [
-    property.dealType,
-    property.category,
-    property.propertyStatus,
-    property.availability,
-    property.constructionStatus,
-    property.possessionStatus,
-    property.isPreLeased ? "pre leased roi investment sale" : "",
-    property.isBarter ? "barter" : "",
-    Array.isArray(property.propertyTags) ? property.propertyTags.join(" ") : "",
-  ].filter(Boolean).join(" ").toLowerCase();
-}
-
-function queryDealMode(query, searchType) {
-  const text = String(query || "").toLowerCase();
-  if (/\b(rent|rental|lease)\b/.test(text)) return "rent";
-  if (/\b(buy|sale|sell|resale|new launch|pre leased|pre-leased|roi|investment)\b/.test(text)) return "buy";
-  return String(searchType || "").toLowerCase().includes("rent") ? "rent" : "buy";
-}
-
-function matchesDealMode(property, mode, query) {
-  const dealText = propertyDealText(property);
-  if (!dealText) return mode !== "rent";
-  if (mode === "rent") return /\b(rent|rental|lease|rented)\b/.test(dealText);
-  if (/\b(rent|rental|lease|rented)\b/.test(dealText) && !/\b(sale|sell|buy|resale|new launch|pre leased|pre-leased|roi|investment)\b/.test(dealText)) {
-    return /\b(rent|rental|lease)\b/.test(String(query || "").toLowerCase());
-  }
-  return true;
 }
 
 function safeSearchQuery(value = "") {
@@ -123,9 +93,9 @@ export default function PricingPage({ category, type, city: selectedCity, filter
   const lastTrackedFilter = useRef("");
   const filterTypes = ["All", ...(intentPage ? uniqueSorted(collectOptions(listings, "type")) : availableTypes)];
   const dynamicOptions = useMemo(() => ({
-    areaWise: uniqueSorted(collectOptions(listings, "areaWise"), masterOptions.locations),
+    areaWise: publicLocalities(collectOptions(listings, "areaWise"), masterOptions.locations),
     propertyType: uniqueSorted(availableTypes, masterOptions.propertyTypes),
-    propertyCategory: uniqueSorted(collectOptions(listings, "category"), masterOptions.category, ["New Projects"]),
+    propertyCategory: publicCategories(collectOptions(listings, "category"), masterOptions.category, ["New Projects"]),
     bhk: uniqueSorted(collectOptions(listings, "beds"), masterOptions.bhk).filter((item) => Number(item) >= 0).sort((a, b) => Number(a) - Number(b)),
   }), [availableTypes, listings, masterOptions]);
 
@@ -179,14 +149,14 @@ export default function PricingPage({ category, type, city: selectedCity, filter
       .replace(/\b(for\s+)?(sale|rent|buy|lease)\s+in\b/g, "")
       .replace(/\bproperties\s+in\b/g, "")
       .trim();
-    const dealMode = queryDealMode(query, searchType);
+    const rentalMode = String(searchType).toLowerCase().includes("rent");
 
     const nextListings = listings.filter((item) => {
       const matchesType = activeType === "All" || String(item.type || "").toLowerCase() === String(activeType || "").toLowerCase();
       const itemCity = String(item.city || item.location || "");
       const itemLocation = String(item.location || "");
       const matchesCity = (intentPage && activeCity === initialCity) || activeCity === "All" || !activeCity || itemCity.toLowerCase().includes(activeCity.toLowerCase()) || itemLocation.toLowerCase().includes(activeCity.toLowerCase());
-      const matchesDealType = newProjectOnly || matchesDealMode(item, dealMode, query);
+      const matchesDealType = isRentalListing(item) === rentalMode;
       const matchesNewProject = !newProjectOnly || Boolean(item.isNewProject);
       const matchesQuery = query.trim() ? true : matchesPropertySearch(item, normalizedQuery);
       const price = parseCrores(item.price);

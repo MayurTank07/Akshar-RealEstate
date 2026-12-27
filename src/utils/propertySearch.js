@@ -1,3 +1,4 @@
+import { localityKey } from "./publicPropertyFilters.js";
 import { parseINRAmount } from "./currency.js";
 import { getPropertyCity } from "./propertyData.js";
 
@@ -322,7 +323,7 @@ export function matchesAdvancedFilters(property, filters = {}) {
 
   const scalarMatch = checks.every(([key, value]) => {
     const filterValue = filters[key];
-    return !filterValue || filterValue === "Any" || filterValue === "All" || fuzzyIncludes(value, filterValue);
+    return !filterValue || filterValue === "Any" || filterValue === "All" || (key === "areaWise" ? localityKey(value) === localityKey(filterValue) : fuzzyIncludes(value, filterValue));
   });
   if (!scalarMatch) return false;
 
