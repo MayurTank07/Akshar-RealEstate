@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Bell, Check, ChevronLeft, ChevronRight, Eye, FileText, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { staffApi } from "../../services/api";
 
 const emptyForm = () => ({ title: "", description: "", priority: "normal", recipientType: "supervisor", supervisorId: "", clientRequestId: crypto.randomUUID() });
 const formatTime = (value) => value ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "—";
+const formatReadTime = (value) => value ? `${new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(value))} IST` : "Not opened yet";
 const priorityStyle = { normal: "bg-slate-100 text-slate-700", high: "bg-amber-100 text-amber-800", urgent: "bg-rose-100 text-rose-700" };
 const label = (value) => String(value || "").replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 
@@ -40,6 +41,7 @@ function ReadStatus({ note }) {
 export default function NoteManagement({ staffUser, scope, onNotificationsChanged }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const listRef = useRef(null);
   const [tab, setTab] = useState("all");
   const [filters, setFilters] = useState({ search: "", supervisorId: "", priority: "", readStatus: "", from: "", to: "", order: "desc" });
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -112,7 +114,7 @@ export default function NoteManagement({ staffUser, scope, onNotificationsChange
     } finally {
       setBusy(false);
     }
-  }, [onNotificationsChanged]);
+  }, [onNotificationsChanged, setDetail]);
 
   useEffect(() => {
     if (!noteId) return;
@@ -124,6 +126,35 @@ export default function NoteManagement({ staffUser, scope, onNotificationsChange
     }, 0);
     return () => window.clearTimeout(timer);
   }, [noteId, openNote]);
+
+  // Refresh receipts without marking another recipient's note as read.
+  const detailId = detail?._id;
+  useEffect(() => {
+    if (!detailId) return;
+    let cancelled = false;
+    const refresh = async () => {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const response = await staffApi.note(detailId);
+        if (cancelled) return;
+        setDetail(response.data);
+        setRows((current) => current.map((note) => note._id === detailId ? response.data : note));
+      } catch { /* Keep the last confirmed receipt until the next refresh. */ }
+    };
+    const timer = window.setInterval(refresh, 15000);
+    window.addEventListener("focus", refresh);
+    return () => { cancelled = true; window.clearInterval(timer); window.removeEventListener("focus", refresh); };
+  }, [detailId]);
+
+  const selectSummary = (key) => {
+    setTab(key);
+    setPage(1);
+    setLinkedNote(null);
+    setDebouncedSearch("");
+    setFilters({ search: "", supervisorId: "", priority: "", readStatus: "", from: "", to: "", order: "desc" });
+    setReloadNonce((value) => value + 1);
+    listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const closeDetail = () => {
     setDetail(null);
@@ -185,9 +216,9 @@ export default function NoteManagement({ staffUser, scope, onNotificationsChange
       {routeError && <div role="alert" className="mb-4 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700">{routeError}</div>}
       {success && <div role="status" className="mb-4 flex items-center justify-between rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700">{success}<button type="button" onClick={() => setSuccess("")} aria-label="Dismiss message"><X size={16} /></button></div>}
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[["Total Notes", summary.total, FileText], ["Received Notes", summary.received, Bell], ["Sent Notes", summary.sent, Check], ["Unread Notes", summary.unread, Eye]].map(([name, value, Icon]) => <div key={name} className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:p-5"><div className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-600"><Icon size={19} /></div><p className="text-xs font-semibold text-slate-500 sm:text-sm">{name}</p><p className="mt-1 text-2xl font-extrabold text-slate-950">{value}</p></div>)}
+        {[["all", "Total Notes", summary.total, FileText], ["received", "Received Notes", summary.received, Bell], ["sent", "Sent Notes", summary.sent, Check], ["unread", "Unread Notes", summary.unread, Eye]].map(([key, name, value, Icon]) => <button key={key} type="button" onClick={() => selectSummary(key)} aria-pressed={tab === key} aria-controls="note-results" className={`rounded-2xl border bg-white p-4 text-left shadow-sm transition hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 sm:p-5 ${tab === key ? "border-blue-400 ring-1 ring-blue-100" : "border-slate-100"}`}><div className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-600"><Icon size={19} /></div><p className="text-xs font-semibold text-slate-500 sm:text-sm">{name}</p><p className="mt-1 text-2xl font-extrabold text-slate-950">{value}</p></button>)}
       </div>
-      <div className="rounded-2xl border border-slate-100 bg-white shadow-sm">
+      <div id="note-results" ref={listRef} className="scroll-mt-24 rounded-2xl border border-slate-100 bg-white shadow-sm">
         <div className="flex flex-wrap gap-1 border-b border-slate-100 p-3 sm:p-4">{[["all", "All Notes"], ["received", "Received Notes"], ["sent", "Sent Notes"], ["unread", "Unread Notes"]].map(([key, name]) => <button key={key} type="button" onClick={() => { setTab(key); setPage(1); }} className={`rounded-xl px-3 py-2 text-xs font-extrabold sm:text-sm ${tab === key ? "bg-blue-600 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{name}</button>)}</div>
         <div className="grid gap-3 border-b border-slate-100 p-3 sm:grid-cols-2 sm:p-4 xl:grid-cols-4">
           <label className="relative sm:col-span-2"><Search size={17} className="absolute left-3 top-3 text-slate-400" /><input className="wf-input w-full pl-10" aria-label="Search notes" value={filters.search} onChange={(event) => changeFilter("search", event.target.value)} placeholder="Search ID, title, description or name" /></label>
@@ -199,7 +230,7 @@ export default function NoteManagement({ staffUser, scope, onNotificationsChange
           <select aria-label="Sort notes" className="wf-input" value={filters.order} onChange={(event) => changeFilter("order", event.target.value)}><option value="desc">Latest first</option><option value="asc">Oldest first</option></select>
           <button type="button" onClick={resetFilters} className="wf-btn wf-btn-secondary">Reset Filters</button>
         </div>
-        {loading ? <div className="p-10 text-center text-sm font-bold text-slate-500">Loading notes...</div> : displayedRows.length ? <div className="overflow-x-auto"><table className="min-w-[1050px] w-full text-left text-sm"><thead className="bg-slate-50 text-xs font-extrabold uppercase tracking-wide text-slate-500"><tr>{["Note ID", "Note Title", "From", "To", "Priority", "Read Status", "Created Date", "Last Updated", "Actions"].map((heading) => <th key={heading} className="px-4 py-3">{heading}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{displayedRows.map((note) => <tr key={note._id} className={linkedNote?._id === note._id ? "bg-blue-50" : "hover:bg-slate-50"}><td className="px-4 py-3 text-xs font-bold text-blue-700">{note.noteCode}</td><td className="max-w-[220px] truncate px-4 py-3 font-bold text-slate-900" title={note.title}>{note.title}</td><td className="px-4 py-3 text-slate-600">{note.senderName}</td><td className="px-4 py-3 text-slate-600">{note.recipientType === "all_supervisors" ? `All Supervisors (${note.recipientCount})` : note.recipients.map((item) => item.name).join(", ")}</td><td className="px-4 py-3"><PriorityBadge value={note.priority} /></td><td className="px-4 py-3"><ReadStatus note={note} /></td><td className="px-4 py-3 whitespace-nowrap text-xs text-slate-600">{formatTime(note.createdAt)}</td><td className="px-4 py-3 whitespace-nowrap text-xs text-slate-600">{formatTime(note.updatedAt)}</td><td className="px-4 py-3"><div className="flex items-center gap-1"><button type="button" title="View Note" aria-label={`View ${note.noteCode}`} onClick={() => openNote(note._id)} className="rounded-lg p-2 text-blue-600 hover:bg-blue-50"><Eye size={17} /></button>{note.owned && <><button type="button" title="Edit Note" aria-label={`Edit ${note.noteCode}`} onClick={() => startEdit(note)} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"><Pencil size={17} /></button><button type="button" title="Delete Note" aria-label={`Delete ${note.noteCode}`} onClick={() => setDeleting(note)} className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"><Trash2 size={17} /></button></>}</div></td></tr>)}</tbody></table></div> : <div className="p-10 text-center"><FileText className="mx-auto mb-3 text-slate-300" size={30} /><p className="font-bold text-slate-700">No notes found</p><p className="mt-1 text-sm text-slate-500">Try changing the filters or create a note.</p></div>}
+        {loading ? <div className="p-10 text-center text-sm font-bold text-slate-500">Loading notes...</div> : displayedRows.length ? <div className="overflow-x-auto"><table className="min-w-[1050px] w-full text-left text-sm"><thead className="bg-slate-50 text-xs font-extrabold uppercase tracking-wide text-slate-500"><tr>{["Note ID", "Note Title", "From", "To", "Priority", "Read Status", "Created Date", "Last Updated", "Actions"].map((heading) => <th key={heading} className="px-4 py-3">{heading}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{displayedRows.map((note) => <tr key={note._id} className={linkedNote?._id === note._id ? "bg-blue-50" : "hover:bg-slate-50"}><td className="px-4 py-3 text-xs font-bold text-blue-700">{note.noteCode}</td><td className="max-w-[220px] truncate px-4 py-3 font-bold text-slate-900" title={note.title}>{note.title}</td><td className="px-4 py-3 text-slate-600">{note.senderName}</td><td className="px-4 py-3 text-slate-600">{note.recipientType === "all_supervisors" ? `All Supervisors (${note.recipientCount})` : note.recipients.map((item) => item.name).join(", ")}</td><td className="px-4 py-3"><PriorityBadge value={note.priority} /></td><td className="px-4 py-3"><button type="button" onClick={() => openNote(note._id)} aria-label={`View read receipts for ${note.noteCode}`} className="rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"><ReadStatus note={note} />{(note.sent || staffUser.role === "admin") && <span className="mt-2 block text-xs text-slate-500">{note.recipients.length === 1 ? (note.recipients[0].readAt ? `Opened ${formatReadTime(note.recipients[0].readAt)}` : "Not opened yet") : "View who opened →"}</span>}</button></td><td className="px-4 py-3 whitespace-nowrap text-xs text-slate-600">{formatTime(note.createdAt)}</td><td className="px-4 py-3 whitespace-nowrap text-xs text-slate-600">{formatTime(note.updatedAt)}</td><td className="px-4 py-3"><div className="flex items-center gap-1"><button type="button" title="View Note" aria-label={`View ${note.noteCode}`} onClick={() => openNote(note._id)} className="rounded-lg p-2 text-blue-600 hover:bg-blue-50"><Eye size={17} /></button>{note.owned && <><button type="button" title="Edit Note" aria-label={`Edit ${note.noteCode}`} onClick={() => startEdit(note)} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"><Pencil size={17} /></button><button type="button" title="Delete Note" aria-label={`Delete ${note.noteCode}`} onClick={() => setDeleting(note)} className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"><Trash2 size={17} /></button></>}</div></td></tr>)}</tbody></table></div> : <div className="p-10 text-center"><FileText className="mx-auto mb-3 text-slate-300" size={30} /><p className="font-bold text-slate-700">No notes found</p><p className="mt-1 text-sm text-slate-500">Try changing the filters or create a note.</p></div>}
         <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-xs font-semibold text-slate-500"><span>{pagination.total} notes · Page {pagination.page} of {pagination.pages}</span><div className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className="rounded-lg border p-2 disabled:opacity-40" aria-label="Previous page"><ChevronLeft size={17} /></button><button type="button" disabled={page >= pagination.pages} onClick={() => setPage((value) => value + 1)} className="rounded-lg border p-2 disabled:opacity-40" aria-label="Next page"><ChevronRight size={17} /></button></div></div>
       </div>
 
@@ -234,12 +265,12 @@ export default function NoteManagement({ staffUser, scope, onNotificationsChange
               <div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">To</p><p className="mt-1 font-semibold text-slate-800">{detail.recipientType === "all_supervisors" ? `All Supervisors (${detail.recipientCount})` : detail.recipients.map((item) => item.name).join(", ")}</p></div>
             </div>
             {detail.received && detail.read && <p className="flex items-center gap-2 text-xs font-semibold text-emerald-700"><Check size={15} /> Read {formatTime(detail.recipients.find((item) => String(item.staffId) === String(staffUser.id))?.readAt)}</p>}
-            {detail.sent && detail.recipientType !== "all_supervisors" && detail.recipients[0]?.readAt && <p className="flex items-center gap-2 text-xs font-semibold text-emerald-700"><Check size={15} /> Read by {detail.recipients[0].name} · {formatTime(detail.recipients[0].readAt)}</p>}
-            {staffUser.role === "admin" && detail.recipientType === "all_supervisors" && (
+            {(staffUser.role === "admin" || detail.sent) && (
               <div className="rounded-xl border border-slate-100">
-                <div className="flex items-center justify-between px-4 py-3"><h4 className="text-sm font-bold text-slate-800">Supervisor read status</h4><span className="text-xs font-semibold text-slate-500">{detail.readCount} of {detail.recipientCount}</span></div>
-                <div className="max-h-40 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100">
-                  {detail.recipients.map((item) => <div key={item.staffId} className="flex items-center justify-between gap-3 px-4 py-2 text-xs"><span className="font-medium text-slate-700">{item.name}</span><span className={item.readAt ? "font-semibold text-emerald-700" : "text-slate-500"}>{item.readAt ? `Read · ${formatTime(item.readAt)}` : "Unread"}</span></div>)}
+                <div className="flex items-center justify-between gap-3 px-4 py-3"><h4 className="text-sm font-bold text-slate-800">Recipient read receipts</h4><span className="text-xs font-semibold text-slate-500">{detail.readCount} of {detail.recipientCount} seen</span></div>
+                <p className="px-4 pb-3 text-xs text-slate-500">First opened time for the current version · IST. Updates automatically every 15 seconds.</p>
+                <div className="max-h-60 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100">
+                  {detail.recipients.map((item) => <div key={item.staffId} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"><span className="font-semibold text-slate-700">{item.name}</span><div className="text-right"><span className={item.readAt ? "font-bold text-emerald-700" : "font-bold text-amber-700"}>{item.readAt ? "Seen" : "Not opened yet"}</span>{item.readAt && <time dateTime={item.readAt} className="mt-1 block text-slate-500">{formatReadTime(item.readAt)}</time>}</div></div>)}
                 </div>
               </div>
             )}
