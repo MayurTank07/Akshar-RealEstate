@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import useAuth from "../contexts/useAuth";
+import { loadNavigationInventory } from "../utils/navigationInventory";
+import InventoryNavMenu from "./InventoryNavMenu";
 import EnquiryModal from "./EnquiryModal";
 import BrandLogo from "./BrandLogo";
 import SavedBadge from "./SavedBadge";
@@ -25,11 +27,17 @@ export default function Navbar() {
   const siteContent = useSiteContent();
   const savedCount = savedProperties.length;
 
+  useEffect(() => {
+    loadNavigationInventory().catch(() => {});
+  }, []);
+
   const dataMap = {
     buyers: { ...buyersData, menus: buildDynamicMenus(siteContent, "sale") },
     sellers: sellersData,
     rentals: { ...rentalsData, menus: buildDynamicMenus(siteContent, "rent") },
   };
+
+  const hasDropdown = key => ["buyers", "rentals"].includes(key) || Boolean(dataMap[key]?.menus?.length);
 
   const navItems = [
     { title: "For Buyers", key: "buyers" },
@@ -144,6 +152,7 @@ export default function Navbar() {
   };
 
   const renderDropdown = (nav, isMobile = false) => {
+    if (["buyers", "rentals"].includes(nav.key)) return <InventoryNavMenu rental={nav.key === "rentals"} mobile={isMobile} onClose={() => { setActiveMenu(null); setMobileMenuOpen(false); }} />;
     const sections = dataMap[nav.key]?.menus || [];
     if (!sections.length) return null;
 
@@ -195,8 +204,8 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-4" ref={menuRef}>
-        <div className="mx-auto grid min-h-[66px] w-full max-w-[92rem] grid-cols-[minmax(0,1fr)_2.5rem] items-center gap-3 rounded-2xl border border-white/70 bg-white/95 px-4 shadow-[0_12px_35px_rgba(15,23,42,0.12)] backdrop-blur-xl sm:px-5 xl:flex">
+      <header onKeyDown={event => { if (event.key === "Escape") setActiveMenu(null); }} className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-4" ref={menuRef}>
+        <div className="relative mx-auto grid min-h-[66px] w-full max-w-[92rem] grid-cols-[minmax(0,1fr)_2.5rem] items-center gap-3 rounded-2xl border border-white/70 bg-white/95 px-4 shadow-[0_12px_35px_rgba(15,23,42,0.12)] backdrop-blur-xl sm:px-5 xl:flex">
           <button
             type="button"
             onClick={() => navigate("/")}
@@ -207,9 +216,10 @@ export default function Navbar() {
 
           <nav className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 xl:flex">
             {navItems.map((nav) => (
-              <div key={nav.key} className="relative">
+              <div key={nav.key} className={["buyers", "rentals"].includes(nav.key) ? "static" : "relative"}>
                 <button
                   type="button"
+                  aria-expanded={nav.path ? undefined : activeMenu === nav.key}
                   onClick={() => handleMenuClick(nav.key)}
                   className={`flex items-center gap-1 rounded-xl px-2.5 py-2 text-sm font-bold leading-none transition 2xl:gap-1.5 2xl:px-3.5 ${
                     activeMenu === nav.key || location.pathname === `/${nav.key}`
@@ -218,14 +228,14 @@ export default function Navbar() {
                   }`}
                 >
                   {nav.title}
-                  {dataMap[nav.key]?.menus?.length > 0 && (
+                  {hasDropdown(nav.key) && (
                     <ChevronDown
                       size={15}
                       className={`transition ${activeMenu === nav.key ? "rotate-180" : ""}`}
                     />
                   )}
                 </button>
-                {dataMap[nav.key]?.menus?.length > 0 && activeMenu === nav.key && renderDropdown(nav)}
+                {hasDropdown(nav.key) && activeMenu === nav.key && renderDropdown(nav)}
               </div>
             ))}
           </nav>
@@ -303,7 +313,8 @@ export default function Navbar() {
                 <div key={nav.key}>
                   <button
                     type="button"
-                    onClick={() => handleMenuClick(nav.key)}
+                    aria-expanded={nav.path ? undefined : activeMenu === nav.key}
+                  onClick={() => handleMenuClick(nav.key)}
                     className={`flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-sm font-bold transition ${
                       activeMenu === nav.key
                         ? "bg-blue-50 text-blue-700"
@@ -311,14 +322,14 @@ export default function Navbar() {
                     }`}
                   >
                     {nav.title}
-                    {dataMap[nav.key]?.menus?.length > 0 && (
+                    {hasDropdown(nav.key) && (
                       <ChevronDown
                         size={16}
                         className={`transition ${activeMenu === nav.key ? "rotate-180" : ""}`}
                       />
                     )}
                   </button>
-                  {dataMap[nav.key]?.menus?.length > 0 && activeMenu === nav.key && renderDropdown(nav, true)}
+                  {hasDropdown(nav.key) && activeMenu === nav.key && renderDropdown(nav, true)}
                 </div>
               ))}
             </nav>
