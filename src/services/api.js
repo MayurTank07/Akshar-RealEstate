@@ -87,7 +87,7 @@ export const publicApi = {
   blog: (slug) => request(`/public/blogs/${encodeURIComponent(slug)}`, { token: null }),
   createEnquiry: (payload) => request("/public/enquiries", { method: "POST", body: JSON.stringify(payload), token: null }),
   trackAnalyticsEvent: (payload) => request("/public/analytics/events", { method: "POST", body: JSON.stringify(payload), token: null }),
-  content: () => request("/public/content", { token: null }),
+  content: ({ cache = "no-store" } = {}) => request("/public/content", { token: null, cache }),
   certifications: () => request("/public/certifications", { token: null }),
 };
 

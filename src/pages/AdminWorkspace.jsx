@@ -1,3 +1,4 @@
+import { notifySiteContentSaved } from "../hooks/useSiteContent";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
@@ -6423,7 +6424,8 @@ function PageEditsSection() {
       for (const item of content) {
         await staffApi.updateContent(item._id, item.value);
       }
-      setMessage("Changes saved");
+      await notifySiteContentSaved();
+      setMessage("Changes saved. The website will refresh automatically.");
     } catch (err) {
       setError(err.message || "Unable to save settings.");
     } finally {
@@ -6739,14 +6741,24 @@ function HomeCMSForm({ content, homeSections, updateLocal, updateHomeSections, u
         />
       </HomeSectionEditor>
 
-      <HomeSectionEditor title="Testimonials Section" section={testimonials} onChange={(patch) => updateSection("testimonials", patch)} addLabel="Add Testimonial" onAdd={() => openHomeItemEditor("testimonials")}>
+      <HomeSectionEditor title="Homepage Reviews" section={testimonials} onChange={(patch) => updateSection("testimonials", patch)} addLabel="Add Review" onAdd={() => openHomeItemEditor("testimonials")}>
+        <div className="mb-5 grid gap-4 rounded-xl bg-slate-50 p-4 md:grid-cols-2">
+          <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={testimonials.enabled !== false} onChange={event => updateSection("testimonials", { enabled: event.target.checked })} /> Show review section on homepage</label>
+          <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={testimonials.showGoogleSummary !== false} onChange={event => updateSection("testimonials", { showGoogleSummary: event.target.checked })} /> Show Google rating summary</label>
+          <Field label="Second heading line" name="reviews-title-accent" value={testimonials.titleAccent || ""} onChange={event => updateSection("testimonials", { titleAccent: event.target.value })} />
+          <Field label="Google business profile URL" name="reviews-profile-url" type="url" value={testimonials.profileUrl || ""} onChange={event => updateSection("testimonials", { profileUrl: event.target.value })} />
+          <Field label="Google overall rating (1–5)" name="reviews-rating" type="number" step="0.1" value={testimonials.rating ?? 5} onChange={event => updateSection("testimonials", { rating: Number(event.target.value) })} />
+          <Field label="Total reviews on Google" name="reviews-count" type="number" value={testimonials.totalReviews ?? 0} onChange={event => updateSection("testimonials", { totalReviews: Number(event.target.value) })} />
+          <Field label="Google rating checked on" name="reviews-checked-at" type="date" value={testimonials.checkedAt || ""} onChange={event => updateSection("testimonials", { checkedAt: event.target.value })} />
+          <p className="text-sm leading-relaxed text-slate-600">Update the overall rating and count from your Google Business Profile. They are separate from the reviews you choose to display here. Save each review, then click Save Page Edits to publish your changes.</p>
+        </div>
         <HomeItemsTable
-          emptyLabel="No testimonials added yet."
+          emptyLabel="No reviews added yet. Add a real customer review to display it on the homepage."
           items={testimonials.items}
           columns={[
             { label: "Client Name", render: (testimonial) => testimonial.name || "-" },
-            { label: "Role", render: (testimonial) => testimonial.role || "-" },
-            { label: "Testimonial", render: (testimonial) => testimonial.text || "-" },
+            { label: "Source", render: (testimonial) => testimonial.source === "google" ? "Google" : "Customer" },
+            { label: "Review", render: (testimonial) => testimonial.text || "-" },
             { label: "Rating", render: (testimonial) => testimonial.rating || 5 },
             { label: "Status", render: (testimonial) => <StatusBadge active={testimonial.enabled !== false} /> },
           ]}
@@ -6823,7 +6835,7 @@ function createHomeSectionItem(key) {
   const defaults = {
     videos: { title: "", location: "", image: "/home-video-1.svg", overlay: "", button: "Contact Agent", url: "", videoType: "youtube", filePath: "", filename: "", enabled: true },
     agents: { name: "", city: "", image: "/home-agent-1.svg", description: "", linkText: "View Agent Profile", linkUrl: "", enabled: true },
-    testimonials: { name: "", role: "", image: "/home-testimonial-1.svg", text: "", rating: 5, enabled: true },
+    testimonials: { id: crypto.randomUUID(), name: "", source: "customer", profileUrl: "", text: "", rating: 5, isExcerpt: false, enabled: true },
     stats: { value: "", label: "", enabled: true },
   };
   return defaults[key] || { enabled: true };
@@ -7039,14 +7051,12 @@ function HomeItemModal({ editor, onClose, onSave, onUploadVideo, onDeleteUploade
           )}
           {editor.key === "testimonials" && (
             <>
-              <Field label="Client Name" name="home-testimonial-name" value={draft.name || ""} onChange={(event) => update({ name: event.target.value })} placeholder="Ananya Desai" />
-              <Field label="Role" name="home-testimonial-role" value={draft.role || ""} onChange={(event) => update({ role: event.target.value })} placeholder="Homeowner" />
-              <Field label="Photo URL" name="home-testimonial-image" value={draft.image || ""} onChange={(event) => update({ image: event.target.value })} placeholder="/home-testimonial-1.svg" />
-              <Field label="Rating" name="home-testimonial-rating" type="number" value={draft.rating || 5} onChange={(event) => update({ rating: event.target.value })} placeholder="5" />
-              <label className="md:col-span-2">
-                <span className="wf-label">Testimonial Text</span>
-                <textarea className="wf-input min-h-28" value={draft.text || ""} onChange={(event) => update({ text: event.target.value })} />
-              </label>
+              <Field label="Reviewer name" name="home-testimonial-name" required value={draft.name || ""} onChange={event => update({ name: event.target.value })} placeholder="Name as shown in the original review" />
+              <label><span className="wf-label">Review source</span><select className="wf-input" value={draft.source || "customer"} onChange={event => update({ source: event.target.value })}><option value="customer">Direct customer feedback</option><option value="google">Google review</option></select></label>
+              <label><span className="wf-label">Rating (1–5)</span><input className="wf-input" type="number" min="1" max="5" step="0.5" required value={draft.rating ?? 5} onChange={event => update({ rating: event.target.value })} /></label>
+              {draft.source === "google" && <Field label="Original Google review or reviewer URL" name="home-review-source-url" type="url" required value={draft.profileUrl || ""} onChange={event => update({ profileUrl: event.target.value })} placeholder="https://www.google.com/maps/..." />}
+              <label className="md:col-span-2"><span className="wf-label">Review text (leave blank for rating-only reviews)</span><textarea className="wf-input min-h-28" maxLength={2000} value={draft.text || ""} onChange={event => update({ text: event.target.value })} /></label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(draft.isExcerpt)} onChange={event => update({ isExcerpt: event.target.checked })} /> This text is an excerpt of a longer review</label>
             </>
           )}
           {editor.key === "stats" && (
@@ -7068,7 +7078,7 @@ function HomeItemModal({ editor, onClose, onSave, onUploadVideo, onDeleteUploade
 }
 
 function homeItemLabel(key) {
-  return { videos: "Video", agents: "Agent", testimonials: "Testimonial", stats: "Stat" }[key] || "Item";
+  return { videos: "Video", agents: "Agent", testimonials: "Review", stats: "Stat" }[key] || "Item";
 }
 
 function CmsFieldsTable({ title, description, fields, onEdit, onClear }) {

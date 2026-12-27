@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useSyncExternalStore } from "react";
+import { createSiteContentStore } from "../utils/siteContentStore";
 import { publicApi } from "../services/api";
 import { defaultAboutContent, defaultContactContent, defaultHomeSectionsContent, defaultNavbarAreas, defaultTopLists } from "../config/navigationContent";
 
@@ -15,8 +16,6 @@ const defaults = {
   heroCtaText: "Search",
 };
 
-let cachedContent = null;
-let contentPromise = null;
 
 export function migrateLegacySiteContent(content) {
   const contact = content.contactContent || {};
@@ -40,40 +39,18 @@ export function migrateLegacySiteContent(content) {
   };
 }
 
+const contentStore = createSiteContentStore({
+  defaults,
+  browser: typeof window === "undefined" ? undefined : window,
+  page: typeof document === "undefined" ? undefined : document,
+  load: async () => {
+    const response = await publicApi.content({ cache: "no-store" });
+    return migrateLegacySiteContent(response.data.reduce((acc, item) => ({ ...acc, [item.key]: item.value }), defaults));
+  },
+});
+
+export const notifySiteContentSaved = () => contentStore.notifySaved();
+
 export default function useSiteContent() {
-  const [content, setContent] = useState(cachedContent || defaults);
-  const [isLoaded, setIsLoaded] = useState(Boolean(cachedContent));
-
-  useEffect(() => {
-    let active = true;
-
-    if (cachedContent) {
-      return () => {
-        active = false;
-      };
-    }
-
-    contentPromise ||= publicApi
-      .content()
-      .then((response) => {
-        cachedContent = migrateLegacySiteContent(response.data.reduce((acc, item) => ({ ...acc, [item.key]: item.value }), defaults));
-        return cachedContent;
-      })
-      .catch(() => defaults)
-      .finally(() => {
-        contentPromise = null;
-      });
-
-    contentPromise.then((next) => {
-      if (!active) return;
-      setContent(next);
-      setIsLoaded(true);
-    });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  return useMemo(() => ({ ...content, isLoaded }), [content, isLoaded]);
+  return useSyncExternalStore(contentStore.subscribe, contentStore.getSnapshot, contentStore.getServerSnapshot);
 }

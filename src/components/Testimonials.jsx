@@ -1,79 +1,69 @@
+import { useId, useState } from "react";
+import { ArrowUpRight, ChevronDown, Star } from "lucide-react";
 import useSiteContent from "../hooks/useSiteContent";
-import { defaultHomeSectionsContent } from "../config/navigationContent";
-import { fallbackHomeMedia, resolveHomeMedia } from "../utils/homeMedia";
+import { reviewSection } from "../utils/reviewContent";
+import "./Testimonials.css";
+
+function Stars({ rating = 5 }) {
+  const id = useId().replaceAll(":", "");
+  return <span className="google-reviews__stars" role="img" aria-label={`${rating} out of 5 stars`}>
+    {Array.from({ length: 5 }, (_, i) => {
+      const fill = `${Math.max(0, Math.min(1, rating - i)) * 100}%`;
+      return <Star key={i} size={16} fill={`url(#review-star-${id}-${i})`} strokeWidth={1} aria-hidden="true"><defs><linearGradient id={`review-star-${id}-${i}`}><stop offset={fill} stopColor="currentColor" /><stop offset={fill} stopColor="currentColor" stopOpacity="0" /></linearGradient></defs></Star>;
+    })}
+  </span>;
+}
+
+function ReviewCard({ review }) {
+  const initials = review.name.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+  return <article className="google-review">
+    <div className="google-review__top"><Stars rating={review.rating} /><span className="google-review__source">{review.source === "google" ? "Google review" : "Customer review"}</span></div>
+    {review.text
+      ? <blockquote><p>“{review.text}”</p></blockquote>
+      : <p className="google-review__rating-only">Left a {review.rating}-star rating{review.source === "google" ? " on Google" : ""}.</p>}
+    <div className="google-review__person">
+      <span className="google-review__avatar" aria-hidden="true">{initials}</span>
+      <div className="google-review__identity"><h3>{review.name}</h3><span>{review.isExcerpt ? "Review excerpt" : review.text ? (review.source === "google" ? "Google reviewer" : "Customer review") : "Rating only"}</span></div>
+      {review.source === "google" && review.profileUrl && <a className="google-review__link" href={review.profileUrl} target="_blank" rel="noopener noreferrer" aria-label={`View ${review.name}’s reviews on Google (opens in a new tab)`}><ArrowUpRight size={19} aria-hidden="true" /></a>}
+    </div>
+  </article>;
+}
 
 export default function Testimonials() {
+  const [expanded, setExpanded] = useState(false);
   const { homeSectionsContent } = useSiteContent();
-  const section = { ...defaultHomeSectionsContent.testimonials, ...(homeSectionsContent?.testimonials || {}) };
-  const testimonials = (Array.isArray(section.items) ? section.items : defaultHomeSectionsContent.testimonials.items).filter((item) => item.enabled !== false);
-  if (!testimonials.length) return null;
-
-  return (
-    <div className="w-full bg-white py-12 sm:py-20 px-4 sm:px-6 md:px-12 lg:px-20">
-
-      {/* Header */}
-      <div className="max-w-3xl mb-8 sm:mb-12 text-center sm:text-left">
-        <p className="text-blue-600 text-xs font-semibold uppercase tracking-wider">
-          {section.eyebrow}
-        </p>
-
-        <h2 className="text-2xl sm:text-3xl md:text-4xl font-semibold text-gray-900 mt-2">
-          {section.title}
-        </h2>
-
-        <p className="text-gray-500 mt-2 sm:mt-3 text-sm sm:text-base max-w-2xl mx-auto sm:mx-0">
-          {section.subtitle}
-        </p>
+  const section = reviewSection(homeSectionsContent?.testimonials);
+  const { rating, totalReviews, profileUrl, items: reviews, checkedAt } = section;
+  const checkedDate = /^\d{4}-\d{2}-\d{2}$/.test(checkedAt || "") ? new Date(`${checkedAt}T00:00:00Z`) : null;
+  const checkedOn = checkedDate && Number.isFinite(checkedDate.getTime()) ? new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(checkedDate) : "";
+  const showSummary = section.showGoogleSummary !== false && Boolean(profileUrl);
+  if (section.enabled === false || !reviews.length) return null;
+  return <section id="google-reviews" className="google-reviews" aria-labelledby="google-reviews-title">
+    <div className="wf-container">
+      <div className="google-reviews__heading">
+        <div><p className="google-reviews__eyebrow">{section.eyebrow}</p><h2 id="google-reviews-title">{section.title}{section.titleAccent && <><br /><span>{section.titleAccent}</span></>}</h2></div>
+        <p>{section.subtitle}</p>
       </div>
-
-      {/* Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-        {testimonials.map((t, index) => {
-          const image = resolveHomeMedia(t.image, "testimonial", index);
-          return (
-          <div
-            key={`${t.name}-${t.role}`}
-            className="bg-gray-50 sm:bg-white rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300 h-full"
-          >
-
-            {/* Stars */}
-            <div className="flex text-yellow-400 mb-2 sm:mb-3 justify-center sm:justify-start">
-              {"★".repeat(Math.max(1, Math.min(5, Number(t.rating || 5)))).split("").map((_, i) => (
-                <span key={i} className="text-sm sm:text-base">★</span>
-              ))}
-            </div>
-
-            {/* Text */}
-            <p className="text-gray-600 text-sm leading-relaxed line-clamp-4 sm:line-clamp-none">
-              "{t.text}"
-            </p>
-
-            {/* User */}
-            <div className="flex items-center gap-2 sm:gap-3 mt-4 sm:mt-6">
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full overflow-hidden flex-shrink-0">
-                <img
-                  src={image}
-                  alt={t.name}
-                  className="w-full h-full object-cover"
-                  onError={(event) => { event.currentTarget.src = fallbackHomeMedia("testimonial", index); }}
-                />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-gray-900">
-                  {t.name}
-                </p>
-                <p className="text-xs text-gray-500">
-                  {t.role}
-                </p>
-              </div>
-            </div>
-
+      <div className={`google-reviews__layout${showSummary ? "" : " google-reviews__layout--no-summary"}`}>
+        {showSummary && <aside className="google-reviews__summary" aria-label="Google rating summary">
+          <span className="google-reviews__platform">Google reviews <ArrowUpRight size={18} aria-hidden="true" /></span>
+          <div className="google-reviews__score"><strong>{rating.toFixed(1)}</strong><span>/ 5</span></div>
+          <Stars rating={rating} />
+          <p className="google-reviews__count">Based on {totalReviews} Google reviews</p>
+          <div className="google-reviews__rule" />
+          <p className="google-reviews__invitation">A property decision is personal.<br />Hear from people we’ve helped.</p>
+          <a href={profileUrl} target="_blank" rel="noopener noreferrer" className="google-reviews__cta">Read reviews on Google <ArrowUpRight size={18} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a>
+          <p className="google-reviews__checked">{checkedOn && <>Rating checked {checkedOn}</>}</p>
+        </aside>}
+        <div>
+          <div className="google-reviews__grid">{reviews.slice(0, 6).map(review => <ReviewCard key={review.id || `${review.name}-${reviews.indexOf(review)}`} review={review} />)}</div>
+          <div id="more-google-reviews">{expanded && <div className="google-reviews__grid google-reviews__more">{reviews.slice(6).map(review => <ReviewCard key={review.id || `${review.name}-${reviews.indexOf(review)}`} review={review} />)}</div>}</div>
+          <div className="google-reviews__bottom">
+            <p>Reviews shared by our customers. Google excerpts link to the original reviewer profiles.</p>
+            {reviews.length > 6 && <button type="button" aria-expanded={expanded} aria-controls="more-google-reviews" onClick={() => setExpanded(value => !value)}>{expanded ? "Show fewer reviews" : `See all ${reviews.length} reviews`}<ChevronDown size={17} aria-hidden="true" className={expanded ? "is-expanded" : ""} /></button>}
           </div>
-        );
-        })}
+        </div>
       </div>
-
     </div>
-  );
+  </section>;
 }

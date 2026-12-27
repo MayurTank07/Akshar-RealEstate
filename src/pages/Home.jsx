@@ -6,6 +6,7 @@ import Navbar from "../components/Navbar";
 import Hero from "../components/Hero";
 import Properties from "../components/Properties";
 import Footer from "../components/Footer";
+import Testimonials from "../components/Testimonials";
 import PriorityLocationLinks from "../components/PriorityLocationLinks";
 import StructuredData from "../components/StructuredData";
 import useSiteContent from "../hooks/useSiteContent";
@@ -52,6 +53,7 @@ export default function Home() {
             </ol>
           </div>
         </section>
+        <Testimonials />
         <PriorityLocationLinks inventory={inventory} />
       </main>
       <Footer />
