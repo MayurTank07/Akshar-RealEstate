@@ -1,23 +1,26 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
-import { trackAnalyticsEvent } from '../utils/analytics';
+import { trackAnalyticsEvent, trackPropertyEvent } from '../utils/analytics';
 
 const EnquiryForm = lazy(() => import('../pages/Enquiry'));
 
-export default function EnquiryModal({ isOpen, onClose }) {
+export default function EnquiryModal({ isOpen, onClose, property }) {
+  const dialog = useRef(null);
   useEffect(() => {
-    if (isOpen) trackAnalyticsEvent("inquiry_form_opened", { metadata: { formType: "modal-enquiry" } });
-  }, [isOpen]);
+    if (!isOpen) return;
+    const element = dialog.current;
+    element.showModal();
+    if (property) trackPropertyEvent("inquiry_form_opened", property, { formType: "whatsapp-visit" });
+    else trackAnalyticsEvent("inquiry_form_opened", { metadata: { formType: "modal-enquiry" } });
+    return () => element.close();
+  }, [isOpen, property]);
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[300] flex items-center justify-center p-3 sm:p-5">
-      <div 
-        className="absolute inset-0 bg-slate-950/60 backdrop-blur-md"
-        onClick={onClose}
-      />
-      
+    <dialog ref={dialog} onCancel={onClose} aria-label={property ? "Request a visit on WhatsApp" : "Property enquiry"}
+      onClick={event => { if (event.target === event.currentTarget) onClose(); }}
+      className="m-auto w-[min(28rem,calc(100vw-1.5rem))] rounded-[1.6rem] bg-transparent backdrop:bg-slate-950/60 backdrop:backdrop-blur-md">
       <div className="relative max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-auto p-5 rounded-[1.6rem] bg-white shadow-2xl ring-1 ring-white/25 animate-in zoom-in duration-300 sm:p-7 sm:rounded-[2rem]">
         <button
           onClick={onClose}
@@ -29,10 +32,10 @@ export default function EnquiryModal({ isOpen, onClose }) {
         
         <div className="h-full overflow-hidden">
           <Suspense fallback={<div className="flex h-full items-center justify-center text-sm font-bold text-slate-500">Loading enquiry form...</div>}>
-            <EnquiryForm isModal />
+            <EnquiryForm isModal property={property} />
           </Suspense>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

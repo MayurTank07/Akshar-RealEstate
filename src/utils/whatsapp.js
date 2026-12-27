@@ -1,7 +1,7 @@
 import { formatINR, parseINRAmount } from "./currency.js";
 import { optimizedImageUrl } from "./imageSeo.js";
 import { displayPropertyCode } from "./propertyCode.js";
-import { BUSINESS_INFO } from "../config/businessInfo.js";
+import { BUSINESS_INFO, SITE_ORIGIN } from "../config/businessInfo.js";
 
 export const DEFAULT_WHATSAPP_MESSAGE =
   "Hello Akshar Estate : The Property Hub, I would like to make an enquiry about your property services. Please share more details.";
@@ -91,21 +91,9 @@ export function userDisplayName(user) {
   return normalizeEnquirerName(user?.name || [user?.firstName, user?.lastName].filter(Boolean).join(" ") || user?.fullName || "");
 }
 
-function present(value) {
-  const text = String(value ?? "").trim();
-  return text || "Not specified";
-}
-
 function propertyPrice(property) {
   const amount = parseINRAmount(property?.priceAmount || property?.price);
   return amount > 0 ? formatINR(amount) : "Price on request";
-}
-
-function propertyConfiguration(property) {
-  if (property?.beds) return `${property.beds} BHK`;
-  if (property?.type) return property.type;
-  if (property?.category) return property.category;
-  return "Not specified";
 }
 
 function propertyArea(property) {
@@ -184,35 +172,36 @@ export function propertyWhatsAppNumber(property) {
   return broker.whatsapp || broker.phone || "";
 }
 
-export function propertyWhatsAppMessage(property, options = {}) {
-  const customerName = normalizeEnquirerName(options.customerName);
-  const label = displayPropertyCode(property?.propertyCode, property?.propertyId || property?.title || "this property");
-  const brokerName = property?.broker?.name || "Akshar Estate Team";
-  const project = property?.topProject || property?.developerName || property?.title || "";
-  const map = property?.map || {};
-  const locality = property?.location || map.area || "";
-  const city = property?.city || map.city || "";
-  const state = map.state || property?.state || "";
+export function propertyWhatsAppMessage(property, { customerName, countryCode, phone, recipientName }) {
+  const name = normalizeEnquirerName(customerName);
+  const label = displayPropertyCode(property.propertyCode, property.propertyId || "");
+  const url = `${SITE_ORIGIN}/property/${encodeURIComponent(property.slug || property._id)}`;
 
   return [
-    `Hello *${brokerName}*,`,
+    `Hi ${recipientName},`,
     "",
-    `My name is ${customerName || "a prospective buyer"}, and I am interested in the following property listed on Akshar Estate: The Property Hub.`,
+    `I'm *${name}*. I'd like to know more about this property and arrange a site visit.`,
+    `📞 ${countryCode} ${phone}`,
     "",
-    "*Property Details*",
-    `• *Property ID:* ${label}`,
-    `• *Price:* ${propertyPrice(property)}`,
-    `• *Property Type:* ${present(property?.type || property?.category)}`,
-    `• *Configuration:* ${propertyConfiguration(property)}`,
-    `• *Project:* ${present(project)}`,
-    `• *Locality:* ${present(locality)}`,
-    `• *City:* ${present(city)}`,
-    `• *State:* ${present(state)}`,
-    "",
-    "Could you please share more details regarding availability, site visit, amenities, and payment options?",
-    "",
-    "Thank you.",
+    `🏡 *${shareHeading(property)}*`,
+    ...(label ? [`Property ID: ${label}`] : []),
+    url,
   ].join("\n");
+}
+
+export function propertyVisitWhatsAppLink(property, details) {
+  const brokerNumber = propertyWhatsAppNumber(property);
+  const uploader = property.shareContact;
+  const uploaderNumber = uploader?.whatsapp || uploader?.phone;
+  const recipient = isValidWhatsAppNumber(brokerNumber)
+    ? { name: property.broker.name, number: brokerNumber }
+    : isValidWhatsAppNumber(uploaderNumber)
+      ? { name: uploader.name, number: uploaderNumber }
+      : { name: "Akshar Estate", number: BUSINESS_INFO.phone };
+  const name = normalizeEnquirerName(recipient.name);
+  const recipientName = !name || name === "Akshar Estate" ? "Akshar Estate" : name.split(" ")[0];
+  const message = propertyWhatsAppMessage(property, { ...details, recipientName });
+  return generateWhatsAppLink(recipient.number, message);
 }
 
 export function propertyWhatsAppShareMessage(property = {}, options = {}) {

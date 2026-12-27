@@ -1,5 +1,4 @@
 import { reconcilePublicLandType } from "./propertyData.js";
-import { generateWhatsAppLink, propertyWhatsAppNumber } from "./whatsapp.js";
 import { slugifyLocation } from "../config/locationLandingPages.js";
 
 const INDEXABLE_PROPERTY_STATUSES = ["active", "published", "available", "reserved"];
@@ -106,11 +105,11 @@ export function groupShortlist(properties) {
   return groups;
 }
 
+export const VISIT_HASH = "#request-visit";
+
 export function visitLink(property) {
   const key = property.slug || property._id;
-  const reference = property.propertyCode || key;
-  const message = `I'd like to request a visit for ${reference}. https://www.aksharestate.in/property/${encodeURIComponent(key)}`;
-  return generateWhatsAppLink(propertyWhatsAppNumber(property), message) || generateWhatsAppLink("919998040233", message);
+  return key ? `/property/${encodeURIComponent(key)}${VISIT_HASH}` : "/properties";
 }
 
 export function shortlistTitle(property) {

@@ -14,7 +14,7 @@ export function renderProperty(property, facts) {
             <Route path="/property/:id" element={<PropertyDetails initialListing={property} initialFacts={facts} />} />
           </Routes>
         </Suspense>
-        <FloatingWhatsAppButton initialListing={property} />
+        <FloatingWhatsAppButton />
       </AuthContext.Provider>
     </StaticRouter>
   );

@@ -6,7 +6,8 @@ import MapForm from "../componetswest/MapForm";
 import Footer from "../components/Footer";
 import PriorityPropertyDetails from "../components/PriorityPropertyDetails";
 import { publicApi } from "../services/api";
-import { visitLink } from "../utils/saleInventory";
+import { VISIT_HASH } from "../utils/saleInventory";
+import EnquiryModal from "../components/EnquiryModal";
 import { sanitizePublicProperty } from "../utils/propertyData";
 import { syncPropertySeo } from "../utils/propertySeo";
 import { trackPropertyEvent } from "../utils/analytics";
@@ -27,20 +28,18 @@ export default function PropertyDetails({ initialListing, initialFacts }) {
     const timer = window.setTimeout(() => setFacts(undefined), 0);
     return () => window.clearTimeout(timer);
   }, []);
-  const autoWhatsAppHandled = useRef(false);
   const pageViewTracked = useRef("");
   const initialProperty = useMemo(
     () => sanitizePublicProperty(location.state?.property),
     [location.state?.property]
   );
-  const remoteId = /^[a-f\d]{24}$/i.test(id || "")
-    ? id
-    : (/^[a-f\d]{24}$/i.test(initialProperty?._id || "") ? initialProperty._id : null);
+  const remoteId = /^[a-f\d]{24}$/i.test(id || "") ? id : null;
   const remoteSlug = id && !remoteId ? id : null;
   const [property, setProperty] = useState(serverProperty || initialProperty);
   const [loading, setLoading] = useState(!serverProperty && Boolean(remoteId || remoteSlug));
   const [unavailable, setUnavailable] = useState(false);
   const [removed, setRemoved] = useState(false);
+  const visitHash = remoteId ? location.hash : "";
   useEffect(() => {
     if (serverProperty) return;
     if (!remoteId && !remoteSlug) return;
@@ -60,7 +59,7 @@ export default function PropertyDetails({ initialListing, initialFacts }) {
         setRemoved(false);
         setProperty(nextProperty);
         if (nextProperty?.slug && (remoteId || (remoteSlug && nextProperty.slug !== remoteSlug))) {
-          navigate(`/property/${nextProperty.slug}${location.search}`, { replace: true, state: { property: nextProperty } });
+          navigate(`/property/${nextProperty.slug}${location.search}${visitHash}`, { replace: true, state: { property: nextProperty } });
         }
       })
       .catch((error) => {
@@ -80,7 +79,7 @@ export default function PropertyDetails({ initialListing, initialFacts }) {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [navigate, remoteId, remoteSlug, serverProperty, location.search]);
+  }, [navigate, remoteId, remoteSlug, serverProperty, location.search, visitHash]);
 
   useEffect(() => syncPropertySeo(property), [property]);
   useEffect(() => {
@@ -91,15 +90,9 @@ export default function PropertyDetails({ initialListing, initialFacts }) {
   }, [property]);
 
   const whatsappAvailable = Boolean(property?.slug);
-  const requestWhatsAppEnquiry = () => {
-    if (property) window.open(visitLink(property), "_blank", "noopener,noreferrer");
-  };
-  useEffect(() => {
-    if (!property || autoWhatsAppHandled.current || !location.state?.triggerWhatsApp) return;
-    autoWhatsAppHandled.current = true;
-    window.setTimeout(requestWhatsAppEnquiry, 300);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [property, location.state?.triggerWhatsApp]);
+  const visitOpen = location.hash === VISIT_HASH || Boolean(location.state?.triggerWhatsApp);
+  const requestWhatsAppEnquiry = () => navigate({ search: location.search, hash: VISIT_HASH });
+  const closeVisit = () => navigate({ search: location.search }, { replace: true });
   
   // Handle property not found
   if (loading) {
@@ -145,7 +138,8 @@ export default function PropertyDetails({ initialListing, initialFacts }) {
   }
 
   return (
-    <div data-property-visit={visitLink(property)} className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50">
+      <EnquiryModal isOpen={visitOpen} onClose={closeVisit} property={property} />
       {/* Hero Section from componetswest */}
       <Hero property={property} whatsappAvailable={whatsappAvailable} onWhatsAppEnquiry={requestWhatsAppEnquiry} />
 

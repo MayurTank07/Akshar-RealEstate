@@ -3,16 +3,17 @@ import { Check, ChevronDown, Loader2 } from "lucide-react";
 import { publicApi } from "../services/api";
 import { buildInternationalPhone, countryCodeOptions, normalizePhoneDigits } from "../utils/countryCodes";
 import { captureCampaignFromUrl, trackAnalyticsEvent, trackPropertyEvent } from "../utils/analytics";
+import { propertyVisitWhatsAppLink, validateEnquirerName } from "../utils/whatsapp";
 
 const callbackInputClass = "w-full min-w-0 rounded-lg border border-gray-200 bg-white p-3 text-sm outline-none focus:border-blue-500 disabled:bg-slate-50 disabled:text-slate-600";
 
-function CallbackFields() {
+function CallbackFields({ visit }) {
   return <>
     <div className="grid grid-cols-2 gap-3">
       <input name="firstName" aria-label="First name" autoComplete="given-name" placeholder="First Name*" required maxLength={45} className={callbackInputClass} />
       <input name="lastName" aria-label="Last name" autoComplete="family-name" placeholder="Last Name*" required maxLength={45} className={callbackInputClass} />
     </div>
-    <input name="email" aria-label="Email address" type="email" autoComplete="email" placeholder="E-mail*" required className={callbackInputClass} />
+    {!visit && <input name="email" aria-label="Email address" type="email" autoComplete="email" placeholder="E-mail*" required className={callbackInputClass} />}
     <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
       <div className="relative">
         <select name="countryCode" aria-label="Country code" className={`${callbackInputClass} h-full appearance-none pr-7 font-semibold text-gray-700`}>
@@ -22,14 +23,16 @@ function CallbackFields() {
       </div>
       <input name="phone" aria-label="Phone number" type="tel" inputMode="tel" autoComplete="tel-national" placeholder="Phone number*" required pattern="[0-9]{8,15}" maxLength={15} onChange={(event) => { event.target.value = normalizePhoneDigits(event.target.value); }} className={callbackInputClass} />
     </div>
-    <label className="block text-sm font-medium text-slate-700">
-      Message (optional)
-      <textarea name="message" rows={3} maxLength={1000} className={`${callbackInputClass} mt-1`} placeholder="Share your questions or preferred visit time" />
-    </label>
-    <ContactPreference inputClass={callbackInputClass} />
-    <label className="flex items-start gap-2 text-sm text-slate-600">
-      <input type="checkbox" name="homeLoan" className="mt-1" /> I am interested in home loans
-    </label>
+    {!visit && <>
+      <label className="block text-sm font-medium text-slate-700">
+        Message (optional)
+        <textarea name="message" rows={3} maxLength={1000} className={`${callbackInputClass} mt-1`} placeholder="Share your questions or preferred visit time" />
+      </label>
+      <ContactPreference inputClass={callbackInputClass} />
+      <label className="flex items-start gap-2 text-sm text-slate-600">
+        <input type="checkbox" name="homeLoan" className="mt-1" /> I am interested in home loans
+      </label>
+    </>}
   </>;
 }
 
@@ -59,6 +62,7 @@ export default function Enquiry({ property, isModal }) {
   const [error, setError] = useState("");
   const formOpened = useRef(false);
   const submitted = status === "sent";
+  const visit = Boolean(property && isModal);
 
   async function submit(event) {
     event.preventDefault();
@@ -67,6 +71,20 @@ export default function Enquiry({ property, isModal }) {
     const name = property ? [values.firstName.trim(), values.lastName.trim()].filter(Boolean).join(" ") : values.name.trim();
     if (property && (!values.firstName.trim() || !values.lastName.trim())) {
       setError("Enter your first and last name.");
+      return;
+    }
+    if (visit) {
+      const nameError = validateEnquirerName(name);
+      if (nameError || name.includes("@")) {
+        setError(nameError || "Please enter your name.");
+        return;
+      }
+      const link = propertyVisitWhatsAppLink(property, {
+        customerName: name,
+        countryCode: values.countryCode,
+        phone: values.phone,
+      });
+      window.location.assign(link);
       return;
     }
     const homeLoanNote = values.homeLoan === "on" ? "Interested in home loans." : "";
@@ -105,22 +123,23 @@ export default function Enquiry({ property, isModal }) {
     }
   }
   return <form id={isModal ? undefined : "contact-form"} onSubmit={submit} onFocus={() => {
-    if (!property || formOpened.current) return;
+    if (!property || visit || formOpened.current) return;
     formOpened.current = true;
     trackPropertyEvent("inquiry_form_opened", property, { formType: "property-detail-sidebar" });
   }} className={property ? "space-y-4" : isModal ? "space-y-4 p-2" : "mx-auto max-w-lg space-y-4 px-5 py-12"}>
-    <h2 className={property ? "font-bold text-gray-900" : "text-xl font-bold"}>
-      {property ? "Please share your contact details" : "Enquire about a property"}
+    <h2 className={property ? "pr-9 font-bold text-gray-900" : "text-xl font-bold"}>
+      {visit ? "Request a visit on WhatsApp" : property ? "Please share your contact details" : "Enquire about a property"}
     </h2>
+    {visit && <p className="text-sm text-slate-600">{property.title} · {property.propertyCode}</p>}
     <fieldset disabled={submitted || status === "sending"} className="min-w-0 space-y-4">
-      {property ? <CallbackFields /> : <GeneralEnquiryFields />}
-      <label className="flex gap-2 text-sm"><input type="checkbox" name="marketingConsent" /> Send me other property offers via my preferred contact method.</label>
+      {property ? <CallbackFields visit={visit} /> : <GeneralEnquiryFields />}
+      {!visit && <label className="flex gap-2 text-sm"><input type="checkbox" name="marketingConsent" /> Send me other property offers via my preferred contact method.</label>}
     </fieldset>
     <div>
       {!submitted && (
         <button type="submit" disabled={status === "sending"} className={`wf-btn wf-btn-primary${property ? " w-full" : ""}`}>
           {status === "sending" && <Loader2 size={16} aria-hidden="true" className="animate-spin" />}
-          {status === "sending" ? "Sending…" : property ? "Request Broker Callback" : "Send enquiry"}
+          {visit ? "Continue to WhatsApp" : status === "sending" ? "Sending…" : property ? "Request Broker Callback" : "Send enquiry"}
         </button>
       )}
       <div role="status">
