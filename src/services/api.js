@@ -27,7 +27,7 @@ function getUserToken() {
 async function request(path, options = {}) {
   const { authRequired = false, token: explicitToken, ...fetchOptions } = options;
   const method = String(fetchOptions.method || "GET").toUpperCase();
-  const isPublicGet = method === "GET" && explicitToken === null && path.startsWith("/public/");
+  const isPublicGet = method === "GET" && explicitToken === null && path.startsWith("/public/") && fetchOptions.cache !== "no-store";
   const cached = isPublicGet ? publicGetCache.get(path) : null;
   if (cached && cached.expiresAt > Date.now()) return cached.promise;
 
@@ -78,7 +78,7 @@ async function request(path, options = {}) {
 }
 
 export const publicApi = {
-  properties: (params = {}) => request(`/public/properties${typeof params === "string" ? params : toQueryString(params)}`, { token: null }),
+  properties: (params = {}, { cache } = {}) => request(`/public/properties${typeof params === "string" ? params : toQueryString(params)}`, { token: null, cache }),
   property: (id) => request(`/public/properties/${id}`, { token: null }),
   propertyBySlug: (slug) => request(`/public/properties/slug/${encodeURIComponent(slug)}`, { token: null }),
   propertyOptions: () => request("/public/property-options", { token: null }),

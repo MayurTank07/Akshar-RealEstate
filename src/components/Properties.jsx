@@ -9,8 +9,6 @@ import { normalizeProperty } from "../utils/propertyData";
 import { activePriorityProperties } from "../config/priorityPropertySeo";
 import { hasStock } from "../utils/stockLanding";
 
-const PUBLIC_LISTING_STATUSES = ["active", "published", "available", "reserved"];
-
 export default function Properties({ onInventory } = {}) {
   const [properties, setProperties] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -18,36 +16,43 @@ export default function Properties({ onInventory } = {}) {
 
   useEffect(() => {
     let active = true;
-    readInventory(page => publicApi.properties({ limit: 100, page, sort: "createdAt", order: "desc" }))
-      .then((items) => {
+    let pending = false;
+
+    const loadInventory = async ({ background = false } = {}) => {
+      if (pending) return;
+      pending = true;
+      try {
+        const items = await readInventory(page =>
+          publicApi.properties({ limit: 100, page, sort: "createdAt", order: "desc" }, { cache: "no-store" })
+        );
         if (!active) return;
         const normalized = items.map(property => normalizeProperty(property, "home"));
         setProperties(normalized);
+        setError("");
         onInventory?.(normalized.filter(isSaleProperty));
-      })
-      .catch((err) => {
-        if (!active) return;
-        setError(err.message || "Unable to load live properties.");
-        setProperties([]);
-      })
-      .finally(() => {
+      } catch (err) {
+        if (active && !background) setError(err.message || "Unable to load live properties.");
+      } finally {
+        pending = false;
         if (active) setLoading(false);
-      });
+      }
+    };
+
+    const refreshInventory = () => {
+      if (!document.hidden) loadInventory({ background: true });
+    };
+
+    loadInventory();
+    document.addEventListener("visibilitychange", refreshInventory);
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", refreshInventory);
     };
   }, [onInventory]);
 
   const saleProperties = properties.filter(isSaleProperty);
   const priorityProperties = activePriorityProperties(properties);
-  const recentlyAdded = [...saleProperties]
-    .filter((property) => PUBLIC_LISTING_STATUSES.includes(String(property.status || "active").toLowerCase()))
-    .sort((a, b) => {
-      const aTime = new Date(a.createdAt || a.updatedAt || 0).getTime();
-      const bTime = new Date(b.createdAt || b.updatedAt || 0).getTime();
-      return bTime - aTime;
-    })
-    .slice(0, 8);
+  const recentlyAdded = properties.slice(0, 8);
   const sections = [
     { id: "priority", title: "Featured listings", eyebrow: "Selected properties", items: priorityProperties },
     { id: "recent", title: "Recently added properties", eyebrow: "Latest listings", items: recentlyAdded },
