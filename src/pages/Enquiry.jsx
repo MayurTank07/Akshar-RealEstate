@@ -13,7 +13,7 @@ function CallbackFields({ visit }) {
       <input name="firstName" aria-label="First name" autoComplete="given-name" placeholder="First Name*" required maxLength={45} className={callbackInputClass} />
       <input name="lastName" aria-label="Last name" autoComplete="family-name" placeholder="Last Name*" required maxLength={45} className={callbackInputClass} />
     </div>
-    {!visit && <input name="email" aria-label="Email address" type="email" autoComplete="email" placeholder="E-mail*" required className={callbackInputClass} />}
+    <input name="email" aria-label="Email address" type="email" autoComplete="email" placeholder={visit ? "Email (optional, for confirmation)" : "E-mail*"} required={!visit} maxLength={254} className={callbackInputClass} />
     <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
       <div className="relative">
         <select name="countryCode" aria-label="Country code" className={`${callbackInputClass} h-full appearance-none pr-7 font-semibold text-gray-700`}>
@@ -48,6 +48,7 @@ function GeneralEnquiryFields() {
       <label>Country<select name="countryCode" className="wf-input mt-1">{countryCodeOptions.map(option => <option key={option.label} value={option.value}>{option.label}</option>)}</select></label>
       <label className="min-w-0 flex-1">Phone number<input required name="phone" type="tel" autoComplete="tel-national" pattern="[0-9]{8,15}" maxLength={15} className="wf-input mt-1" /></label>
     </div>
+    <label className="block">Email (optional, for confirmation)<input name="email" type="email" autoComplete="email" maxLength={254} className="wf-input mt-1" /></label>
     <label className="block">Message (optional)<textarea name="message" rows={4} maxLength={1000} className="wf-input mt-1" placeholder="Share your questions or preferred visit time" /></label>
     <ContactPreference />
     <details><summary className="cursor-pointer text-sm font-semibold">Add preferences (optional)</summary>

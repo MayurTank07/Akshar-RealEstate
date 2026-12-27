@@ -5048,7 +5048,7 @@ function EnquiriesSection({ canDelete, canManage }) {
     setLoading(true);
     try {
       setError("");
-      const response = await staffApi.enquiries(buildQuery(nextFilters));
+      const response = await staffApi.enquiries(buildQuery({ ...nextFilters, enquiryId: focusedEnquiryId }));
       setEnquiries(response.data);
       setFunnel(response.funnel || []);
       setFilterOptions((current) => ({
@@ -5064,7 +5064,7 @@ function EnquiriesSection({ canDelete, canManage }) {
   };
   useEffect(() => {
     let active = true;
-    staffApi.enquiries()
+    staffApi.enquiries(buildQuery({ enquiryId: focusedEnquiryId }))
       .then((response) => {
         if (!active) return;
         setEnquiries(response.data);
@@ -5085,7 +5085,7 @@ function EnquiriesSection({ canDelete, canManage }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [focusedEnquiryId]);
   const stageControl = (item) => <label className="mt-1 block text-xs">Buyer stage
     <select disabled={!canManage} className="ml-1 rounded border p-1" value={item.buyerStage || "received"} onChange={async event => {
       try { await staffApi.updateEnquiry(item._id, { buyerStage: event.target.value }); await load(); }
