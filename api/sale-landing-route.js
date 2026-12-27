@@ -394,7 +394,7 @@ function buildListings(listings) {
         <h3><a href="${escapeHtml(propertyLink(property))}">${escapeHtml(shortlistTitle(property))}</a></h3>
         <p>${escapeHtml([formatPrice(property), propertyArea(property), ...propertyPlaceParts(property)].filter(Boolean).join(" | "))}</p>
         ${property.availability ? `<p>${escapeHtml(property.availability)}</p>` : ""}
-        <a href="${escapeHtml(visitLink(property))}">Request a visit</a>
+        <a href="${escapeHtml(visitLink(property))}">Ask on WhatsApp</a>
       </article>
     </li>`).join("")}</ol></section>`).join("");
 }

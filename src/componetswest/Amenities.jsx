@@ -130,11 +130,11 @@ export default function PropertyAmenities({ property, whatsappAvailable, onWhats
             type="button"
             onClick={handleWhatsAppClick}
             disabled={!whatsappAvailable}
-            title={whatsappAvailable ? "Request a visit" : "WhatsApp number is not available for this property"}
+            title={whatsappAvailable ? "Ask on WhatsApp" : "WhatsApp number is not available for this property"}
             className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-lg shadow-emerald-100 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none"
           >
             <MessageCircle className="w-5 h-5 fill-current" />
-            {whatsappAvailable ? "Request a visit" : "WhatsApp unavailable"}
+            {whatsappAvailable ? "Ask on WhatsApp" : "WhatsApp unavailable"}
           </button>
 
           <button type="button" onClick={handleCallClick} disabled={!callLink} className="w-full bg-emerald-700 hover:bg-emerald-700 text-white font-bold py-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-lg shadow-emerald-50 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none">

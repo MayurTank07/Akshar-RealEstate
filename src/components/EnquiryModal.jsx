@@ -18,7 +18,7 @@ export default function EnquiryModal({ isOpen, onClose, property }) {
   if (!isOpen) return null;
 
   return (
-    <dialog ref={dialog} onCancel={onClose} aria-label={property ? "Request a visit on WhatsApp" : "Property enquiry"}
+    <dialog ref={dialog} onCancel={onClose} aria-label={property ? "Property enquiry on WhatsApp" : "Property enquiry"}
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}
       className="m-auto w-[min(28rem,calc(100vw-1.5rem))] rounded-[1.6rem] bg-transparent backdrop:bg-slate-950/60 backdrop:backdrop-blur-md">
       <div className="relative max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-auto p-5 rounded-[1.6rem] bg-white shadow-2xl ring-1 ring-white/25 animate-in zoom-in duration-300 sm:p-7 sm:rounded-[2rem]">

@@ -21,13 +21,19 @@ test("visit links open the form and the WhatsApp draft contains only the request
   assert.equal(link.searchParams.get("text"), [
     "Hi Nilesh,",
     "",
-    "I'm *Rahul Shah*. I'd like to know more about this property and arrange a site visit.",
+    "I'm *Rahul Shah*. I'd like to know more about this property.",
     "📞 +91 9876543210",
     "",
     "🏡 *Plot for Sale in Viramgam*",
     "Property ID: AETP-VIRA-0072",
     "https://www.aksharestate.in/property/plot-for-sale-viramgam-viramgam-0072",
   ].join("\n"));
+});
+
+test("only a selected site visit adds a visit request to the enquiry", () => {
+  const draft = siteVisit => new URL(propertyVisitWhatsAppLink(listing, { ...client, siteVisit })).searchParams.get("text");
+  assert.doesNotMatch(draft(false), /site visit/i);
+  assert.equal(draft(true), draft(false).replace("\n📞", "\nI'd also like to arrange a site visit.\n📞"));
 });
 
 test("the greeting matches the recipient when a supervisor is unavailable", () => {

@@ -58,7 +58,7 @@ export default function ListingCard({ property: item, saved, onSave, desktop, cl
 
             <div className="text-lg font-extrabold text-blue-600">{formatINR(item.priceAmount || item.price)} {/per/i.test(item.priceUnit || "") && item.priceUnit}</div>
           </div>
-          <Link className="relative z-10 text-sm font-medium text-blue-700 hover:underline" onClick={() => trackPropertyEvent("whatsapp_button_clicked", item, { formType: "listing-card" })} to={visitLink(item)}>Request a visit</Link>
+          <Link className="relative z-10 text-sm font-medium text-blue-700 hover:underline" onClick={() => trackPropertyEvent("whatsapp_button_clicked", item, { formType: "listing-card" })} to={visitLink(item)}>Ask on WhatsApp</Link>
           <Link to={href} state={{ property: item }} aria-label={`View details for ${shortlistTitle(item)}`}
             className="text-sm font-bold text-blue-600 after:absolute after:inset-0 hover:underline">
             Details →

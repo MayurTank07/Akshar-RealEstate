@@ -177,10 +177,10 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
                 type="button"
                 onClick={handleWhatsApp}
                 disabled={!whatsappAvailable}
-                title={whatsappAvailable ? "Request a visit" : "WhatsApp number is not available for this property"}
+                title={whatsappAvailable ? "Ask on WhatsApp" : "WhatsApp number is not available for this property"}
                 className="wf-btn w-full bg-emerald-700 text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 md:w-auto"
               >
-                <MessageCircle size={18} /> Request a visit
+                <MessageCircle size={18} /> Ask on WhatsApp
               </button>
               <div className="relative">
                 <button

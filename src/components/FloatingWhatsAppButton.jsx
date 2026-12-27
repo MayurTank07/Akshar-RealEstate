@@ -15,7 +15,7 @@ export default function FloatingWhatsAppButton() {
   const settings = { ...(defaultContactContent.whatsappSettings || {}), ...(contact.whatsappSettings || {}) };
   const phone = settings.phone || contact.whatsapp || import.meta.env.VITE_WHATSAPP_NUMBER || "";
   const parcel = location.pathname.match(/^\/property\/([^/]+)\/?$/)?.[1];
-  const label = "Request a visit";
+  const label = parcel ? "Ask on WhatsApp" : "Request a visit";
   const link = parcel ? `${location.pathname}${location.search}${VISIT_HASH}` : generateWhatsAppLink(phone, `I would like to request a visit. I am browsing https://www.aksharestate.in${location.pathname}`);
   const hidden = hiddenPrefixes.some((prefix) => location.pathname.startsWith(prefix));
   const isPropertyPage = location.pathname.startsWith("/property") || location.pathname.startsWith("/pricing") || location.pathname.startsWith("/purchase") || location.pathname.startsWith("/properties");

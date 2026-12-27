@@ -677,7 +677,7 @@ function buildInitialPropertyPage(property, factsOnly = false) {
           ["Phone", broker.phone || "Available after assignment"],
           ["Company", broker.companyName || "Akshar Estate The Property Hub"],
         ]))}
-        ${section("Contact This Property", `<p><a href="${escapeHtml(broker.phone ? `tel:${String(broker.phone).replace(/[^\d+]/g, "")}` : "/contact")}">Call Akshar Estate about this property</a></p><p><a href="${escapeHtml(visitLink(property))}">Request a visit</a></p>`)}
+        ${section("Contact This Property", `<p><a href="${escapeHtml(broker.phone ? `tel:${String(broker.phone).replace(/[^\d+]/g, "")}` : "/contact")}">Call Akshar Estate about this property</a></p><p><a href="${escapeHtml(visitLink(property))}">Ask on WhatsApp</a></p>`)}
         <!--related-property-links-->
         ${section("Internal Links", linkList(links.core))}
         ${images.length > 1 ? section("Property Images", `<ul>${images.slice(1).map((image) => `<li><img ${imageAttributes(image, { width: 320, height: 220, widths: [160, 240, 320], sizes: "240px" })} style="max-width:240px;height:auto" /></li>`).join("")}</ul>`) : ""}

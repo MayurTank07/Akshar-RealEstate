@@ -172,7 +172,7 @@ export function propertyWhatsAppNumber(property) {
   return broker.whatsapp || broker.phone || "";
 }
 
-export function propertyWhatsAppMessage(property, { customerName, countryCode, phone, recipientName }) {
+export function propertyWhatsAppMessage(property, { customerName, countryCode, phone, recipientName, siteVisit }) {
   const name = normalizeEnquirerName(customerName);
   const label = displayPropertyCode(property.propertyCode, property.propertyId || "");
   const url = `${SITE_ORIGIN}/property/${encodeURIComponent(property.slug || property._id)}`;
@@ -180,7 +180,8 @@ export function propertyWhatsAppMessage(property, { customerName, countryCode, p
   return [
     `Hi ${recipientName},`,
     "",
-    `I'm *${name}*. I'd like to know more about this property and arrange a site visit.`,
+    `I'm *${name}*. I'd like to know more about this property.`,
+    ...(siteVisit ? ["I'd also like to arrange a site visit."] : []),
     `📞 ${countryCode} ${phone}`,
     "",
     `🏡 *${shareHeading(property)}*`,

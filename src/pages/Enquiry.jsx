@@ -83,6 +83,7 @@ export default function Enquiry({ property, isModal }) {
         customerName: name,
         countryCode: values.countryCode,
         phone: values.phone,
+        siteVisit: values.siteVisit === "on",
       });
       window.location.assign(link);
       return;
@@ -128,11 +129,17 @@ export default function Enquiry({ property, isModal }) {
     trackPropertyEvent("inquiry_form_opened", property, { formType: "property-detail-sidebar" });
   }} className={property ? "space-y-4" : isModal ? "space-y-4 p-2" : "mx-auto max-w-lg space-y-4 px-5 py-12"}>
     <h2 className={property ? "pr-9 font-bold text-gray-900" : "text-xl font-bold"}>
-      {visit ? "Request a visit on WhatsApp" : property ? "Please share your contact details" : "Enquire about a property"}
+      {visit ? "Property enquiry on WhatsApp" : property ? "Please share your contact details" : "Enquire about a property"}
     </h2>
     {visit && <p className="text-sm text-slate-600">{property.title} · {property.propertyCode}</p>}
     <fieldset disabled={submitted || status === "sending"} className="min-w-0 space-y-4">
       {property ? <CallbackFields visit={visit} /> : <GeneralEnquiryFields />}
+      {visit && (
+        <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" name="siteVisit" className="size-4 accent-blue-600" />
+          I’d also like to arrange a site visit
+        </label>
+      )}
       {!visit && <label className="flex gap-2 text-sm"><input type="checkbox" name="marketingConsent" /> Send me other property offers via my preferred contact method.</label>}
     </fieldset>
     <div>
