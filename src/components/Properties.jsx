@@ -49,12 +49,15 @@ export default function Properties({ onInventory } = {}) {
 
   const saleProperties = properties.filter(isSaleProperty);
   const priorityProperties = activePriorityProperties(properties);
+  const featuredByAdmin = saleProperties.filter(property => property.featured || property.tag === "Featured" || property.badge === "Featured");
+  const featuredProperties = [...new Map(
+    [...priorityProperties, ...featuredByAdmin].map(property => [String(property._id || property.id || property.slug || property.propertyCode), property])
+  ).values()];
   const recentlyAdded = properties.slice(0, 8);
   const sections = [
-    { id: "priority", title: "Featured listings", eyebrow: "Selected properties", items: priorityProperties },
+    { id: "priority", title: "Featured Properties", eyebrow: "Selected properties", items: featuredProperties },
     { id: "recent", title: "Recently added properties", eyebrow: "Latest listings", items: recentlyAdded },
     { id: "new-projects", title: "New projects", eyebrow: "Fresh launches", items: saleProperties.filter((property) => property.isNewProject) },
-    { id: "featured", title: "Featured properties", eyebrow: "Curated picks", items: saleProperties.filter((property) => property.featured || property.tag === "Featured" || property.badge === "Featured") },
     { id: "popular", title: "Popular properties", eyebrow: "High demand", items: saleProperties.filter((property) => property.tag === "Hot") },
   ];
   const shop = saleProperties.find(item => item.slug === "shop-for-sale-ahmedabad-ahmedabad-0065");
