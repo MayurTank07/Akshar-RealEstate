@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import {
+  ArrowUpRight,
   Award,
   BarChart3,
   Bell,
@@ -800,7 +801,7 @@ export default function AdminWorkspace({ scope = "admin" }) {
         </header>
 
         <main className="px-3 py-5 sm:px-5 sm:py-7 md:px-8 md:py-8">
-          {activeSection === "dashboard" && <DashboardSection scope={scope} />}
+          {activeSection === "dashboard" && <DashboardSection scope={scope} allowedItems={allowedItems} />}
           {activeSection === "properties" && <PropertiesSection canDelete={canDeleteProperty} canCreate={canCreateProperty} />}
           {activeSection === "advanced-filter" && <AdvancedPropertyFilterSection scope={scope} />}
           {activeSection === "supervisors" && <SupervisorsSection />}
@@ -1100,7 +1101,7 @@ function AdminSearchBar({ scope }) {
   );
 }
 
-function StatCard({ icon: Icon, label, value, trend, color = "blue" }) {
+function StatCard({ icon: Icon, label, value, trend, color = "blue", to }) {
   const colors = {
     blue: "from-blue-500 to-blue-700",
     purple: "from-purple-500 to-fuchsia-600",
@@ -1108,19 +1109,27 @@ function StatCard({ icon: Icon, label, value, trend, color = "blue" }) {
     teal: "from-teal-500 to-cyan-600",
   };
 
-  return (
-    <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-[0_4px_16px_rgba(15,23,42,0.08)] transition-shadow duration-200 hover:shadow-[0_10px_28px_rgba(15,23,42,0.14)] sm:p-5">
+  const classes = "rounded-2xl border border-slate-100 bg-white p-4 shadow-[0_4px_16px_rgba(15,23,42,0.08)] transition-shadow duration-200 hover:shadow-[0_10px_28px_rgba(15,23,42,0.14)] sm:p-5";
+  const content = (
+    <>
       <div className="flex items-start justify-between">
         <div className={`grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br ${colors[color]} text-white sm:h-12 sm:w-12`}>
           <Icon size={20} className="sm:hidden" />
           <Icon size={23} className="hidden sm:block" />
         </div>
         {trend && <span className="text-xs font-semibold text-emerald-600 sm:text-sm">{trend}</span>}
+        {to && <ArrowUpRight aria-hidden="true" size={18} className="ml-auto text-slate-500 group-hover:text-blue-700" />}
       </div>
       <p className="mt-3 text-xs text-slate-500 sm:mt-4 sm:text-sm">{label}</p>
       <p className="mt-0.5 text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">{value}</p>
-    </div>
+    </>
   );
+
+  return to ? (
+    <Link to={to} className={`group block ${classes} hover:border-blue-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600`}>
+      {content}
+    </Link>
+  ) : <div className={classes}>{content}</div>;
 }
 
 function notificationRoute(item, scope) {
@@ -1394,8 +1403,9 @@ function ProfilePanel({ user, onClose, onSaved, onLogout }) {
   );
 }
 
-function DashboardSection({ scope }) {
+function DashboardSection({ scope, allowedItems }) {
   const [data, setData] = useState(null);
+  const [noteCount, setNoteCount] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -1415,6 +1425,11 @@ function DashboardSection({ scope }) {
       .finally(() => {
         if (active) setLoading(false);
       });
+    staffApi.noteSummary()
+      .then((response) => {
+        if (active) setNoteCount(response.data.total);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -1423,6 +1438,8 @@ function DashboardSection({ scope }) {
   const metrics = data?.metrics || {};
   const quick = data?.quickStats || {};
   const supervisorMode = Boolean(data?.supervisorMode);
+  const cardRoute = (section, query = "") =>
+    allowedItems.some((item) => item.key === section) ? `/${scope}/${section}${query}` : undefined;
 
   return (
     <>
@@ -1435,11 +1452,11 @@ function DashboardSection({ scope }) {
       {loading && <LoadingState label="Loading dashboard data..." />}
 
       {!loading && !error && <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-5">
-        <StatCard icon={Building2} color="purple" label={supervisorMode ? "My Properties" : "Total Properties"} value={metrics.totalProperties ?? 0} />
-        <StatCard icon={MessageSquare} label={supervisorMode ? "My Enquiries" : "Total Enquiries"} value={metrics.totalEnquiries ?? 0} />
-        <StatCard icon={Users} color="green" label="Conversion Rate" value={`${metrics.conversionRate ?? 0}%`} />
-        <StatCard icon={Home} color="teal" label="Active Listings" value={metrics.activeListings ?? 0} />
-        <StatCard icon={Check} color="green" label="Sold / Rented" value={`${metrics.soldCount ?? 0} / ${metrics.rentedCount ?? 0}`} />
+        <StatCard icon={Building2} color="purple" label={supervisorMode ? "My Properties" : "Total Properties"} value={metrics.totalProperties ?? 0} to={cardRoute("properties")} />
+        <StatCard icon={MessageSquare} label={supervisorMode ? "My Enquiries" : "Total Enquiries"} value={metrics.totalEnquiries ?? 0} to={cardRoute("enquiries")} />
+        <StatCard icon={FileText} color="green" label="Total Notes" value={noteCount ?? "—"} to={cardRoute("note-management")} />
+        <StatCard icon={Home} color="teal" label="Active Listings" value={metrics.activeListings ?? 0} to={cardRoute("properties", "?status=active-listings")} />
+        <StatCard icon={Check} color="green" label="Sold / Rented" value={`${metrics.soldCount ?? 0} / ${metrics.rentedCount ?? 0}`} to={cardRoute("sold-rented")} />
       </div>}
 
       {!loading && !error && <div className="mt-8 grid gap-6 xl:grid-cols-[1fr_0.9fr]">
@@ -1582,14 +1599,17 @@ function DashboardList({ title, items }) {
   );
 }
 
+const defaultPropertyFilters = { search: "", propertyCode: "", city: "all", type: "all", newProject: "all", minPrice: "", maxPrice: "", status: "all", availability: "all" };
+
 function PropertiesSection({ canDelete, canCreate }) {
   const location = useLocation();
   const navigate = useNavigate();
   const searchParams = new URLSearchParams(location.search);
   const focusedPropertyId = searchParams.get("propertyId");
   const initialSearch = searchParams.get("search") || "";
+  const initialStatus = searchParams.get("status") === "active-listings" ? "active-listings" : "all";
   const [properties, setProperties] = useState([]);
-  const [filters, setFilters] = useState({ search: initialSearch, propertyCode: "", city: "all", type: "all", newProject: "all", minPrice: "", maxPrice: "", status: "all", availability: "all" });
+  const [filters, setFilters] = useState({ ...defaultPropertyFilters, search: initialSearch, status: initialStatus });
   const [filterOptions, setFilterOptions] = useState({ cities: [], types: [] });
   const [editing, setEditing] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -1625,7 +1645,7 @@ function PropertiesSection({ canDelete, canCreate }) {
     const requestId = requestIdRef.current + 1;
     requestIdRef.current = requestId;
     staffApi
-      .properties(buildQuery({ search: initialSearch }))
+      .properties(buildQuery({ search: initialSearch, status: initialStatus }))
       .then((response) => {
         if (!active || requestId !== requestIdRef.current) return;
         setProperties(response.data);
@@ -1644,12 +1664,16 @@ function PropertiesSection({ canDelete, canCreate }) {
     return () => {
       active = false;
     };
-  }, [initialSearch]);
+  }, [initialSearch, initialStatus]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setFilters((current) => ({ ...current, search: initialSearch })), 0);
+    const timer = window.setTimeout(() => setFilters((current) =>
+      current.search === initialSearch && current.status === initialStatus
+        ? current
+        : { ...current, search: initialSearch, status: initialStatus }
+    ), 0);
     return () => window.clearTimeout(timer);
-  }, [initialSearch]);
+  }, [initialSearch, initialStatus]);
 
   useEffect(() => {
     if (firstAutoLoadRef.current) {
@@ -1699,12 +1723,17 @@ function PropertiesSection({ canDelete, canCreate }) {
 
   const updateFilter = (name, value) => setFilters((current) => ({ ...current, [name]: value }));
   const clearFilters = () => {
-    const next = { search: "", propertyCode: "", city: "all", type: "all", newProject: "all", minPrice: "", maxPrice: "", status: "all", availability: "all" };
     skipNextAutoLoadRef.current = true;
-    setFilters(next);
-    load(next);
+    setFilters(defaultPropertyFilters);
+    if (initialSearch || initialStatus !== "all") {
+      searchParams.delete("search");
+      searchParams.delete("status");
+      navigate({ pathname: location.pathname, search: searchParams.toString() }, { replace: true });
+      return;
+    }
+    load(defaultPropertyFilters);
   };
-  const activeFilterCount = Object.entries(filters).filter(([key, value]) => value !== { search: "", propertyCode: "", city: "all", type: "all", newProject: "all", minPrice: "", maxPrice: "", status: "all", availability: "all" }[key]).length;
+  const activeFilterCount = Object.entries(filters).filter(([key, value]) => value !== defaultPropertyFilters[key]).length;
 
   return (
     <>
@@ -1739,6 +1768,7 @@ function PropertiesSection({ canDelete, canCreate }) {
           <input className="wf-input" type="number" min="0" step="0.01" value={filters.maxPrice} onChange={(event) => updateFilter("maxPrice", event.target.value)} placeholder="Max Cr" />
           <select className="wf-input" value={filters.status} onChange={(event) => updateFilter("status", event.target.value)}>
             <option value="all">All Status</option>
+            <option value="active-listings">Active Listings</option>
             <option value="active">Active</option>
             <option value="pending">Pending</option>
             <option value="inactive">Inactive</option>
