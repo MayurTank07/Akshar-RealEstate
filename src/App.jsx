@@ -12,7 +12,7 @@ import { captureCampaignFromUrl } from "./utils/analytics";
 const PropertyDetails = lazy(() => import("./pages/PropertyDetails"));
 const Pricing = lazy(() => import("./pages/Pricing"));
 const HomeWest = lazy(() => import("./pages/HomeWest"));
-const Enquiry = lazy(() => import("./pages/Enquiry"));
+const Enquiry = lazy(() => import("./pages/EnquiryPage"));
 const Login = lazy(() => import("./pages/Login"));
 const Register = lazy(() => import("./pages/Register"));
 const About = lazy(() => import("./pages/About"));
