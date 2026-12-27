@@ -6742,6 +6742,10 @@ function HomeCMSForm({ content, homeSections, updateLocal, updateHomeSections, u
       </HomeSectionEditor>
 
       <HomeSectionEditor title="Homepage Reviews" section={testimonials} onChange={(patch) => updateSection("testimonials", patch)} addLabel="Add Review" onAdd={() => openHomeItemEditor("testimonials")}>
+        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4">
+          <button type="button" className="wf-btn wf-btn-secondary" onClick={() => updateSection("testimonials", { ...defaultHomeSectionsContent.testimonials, items: defaultHomeSectionsContent.testimonials.items.map(item => ({ ...item })) })}>Load saved Google reviews</button>
+          <p className="max-w-xl text-sm leading-relaxed text-slate-600">Replace this draft with the 17 Google reviews checked on 27 December 2026. This is a saved snapshot, not a fresh Google import. Click Save Page Edits to apply it.</p>
+        </div>
         <div className="mb-5 grid gap-4 rounded-xl bg-slate-50 p-4 md:grid-cols-2">
           <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={testimonials.enabled !== false} onChange={event => updateSection("testimonials", { enabled: event.target.checked })} /> Show review section on homepage</label>
           <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={testimonials.showGoogleSummary !== false} onChange={event => updateSection("testimonials", { showGoogleSummary: event.target.checked })} /> Show Google rating summary</label>
