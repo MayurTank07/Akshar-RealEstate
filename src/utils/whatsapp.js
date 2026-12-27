@@ -201,7 +201,9 @@ export function propertyVisitWhatsAppLink(property, details) {
   const name = normalizeEnquirerName(recipient.name);
   const recipientName = !name || name === "Akshar Estate" ? "Akshar Estate" : name.split(" ")[0];
   const message = propertyWhatsAppMessage(property, { ...details, recipientName });
-  return generateWhatsAppLink(recipient.number, message);
+  // The wa.me redirect can replace emoji with invalid characters in desktop WhatsApp.
+  const phone = normalizeWhatsAppNumber(recipient.number);
+  return `https://api.whatsapp.com/send/?phone=${phone}&text=${encodeURIComponent(message)}&type=phone_number&app_absent=0`;
 }
 
 export function propertyWhatsAppShareMessage(property = {}, options = {}) {

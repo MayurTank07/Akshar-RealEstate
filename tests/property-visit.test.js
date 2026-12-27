@@ -16,7 +16,8 @@ const client = { customerName: "Rahul Shah", countryCode: "+91", phone: "9876543
 test("visit links open the form and the WhatsApp draft contains only the requested details", () => {
   assert.equal(visitLink(listing), "/property/plot-for-sale-viramgam-viramgam-0072#request-visit");
   const link = new URL(propertyVisitWhatsAppLink(listing, client));
-  assert.equal(link.pathname, "/919000000001");
+  assert.equal(link.origin, "https://api.whatsapp.com");
+  assert.equal(link.searchParams.get("phone"), "919000000001");
   assert.equal(link.searchParams.get("text"), [
     "Hi Nilesh,",
     "",
@@ -32,7 +33,7 @@ test("visit links open the form and the WhatsApp draft contains only the request
 test("the greeting matches the recipient when a supervisor is unavailable", () => {
   const property = { ...listing, broker: { hasDirectContact: false } };
   const link = new URL(propertyVisitWhatsAppLink(property, client));
-  assert.equal(link.pathname, "/919000000002");
+  assert.equal(link.searchParams.get("phone"), "919000000002");
   assert.match(link.searchParams.get("text"), /^Hi Other,/);
   const office = new URL(propertyVisitWhatsAppLink({ ...property, shareContact: null }, client));
   assert.match(office.searchParams.get("text"), /^Hi Akshar Estate,/);
