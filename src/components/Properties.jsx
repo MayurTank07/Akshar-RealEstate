@@ -7,6 +7,7 @@ import { readInventory, isSaleProperty } from "../utils/saleInventory";
 import ListingCard from "./ListingCard";
 import { normalizeProperty } from "../utils/propertyData";
 import { activePriorityProperties } from "../config/priorityPropertySeo";
+import { watchInventoryUpdates } from "../utils/inventoryRefresh.js";
 import { hasStock } from "../utils/stockLanding";
 
 export default function Properties({ onInventory } = {}) {
@@ -38,15 +39,11 @@ export default function Properties({ onInventory } = {}) {
       }
     };
 
-    const refreshInventory = () => {
-      if (!document.hidden) loadInventory({ background: true });
-    };
-
     loadInventory();
-    document.addEventListener("visibilitychange", refreshInventory);
+    const stopWatching = watchInventoryUpdates(() => loadInventory({ background: true }));
     return () => {
       active = false;
-      document.removeEventListener("visibilitychange", refreshInventory);
+      stopWatching();
     };
   }, [onInventory]);
 

@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { watchInventoryUpdates } from "../src/utils/inventoryRefresh.js";
+
+test("visible homepage checks for publications and cleans up when leaving", () => {
+  const browser = new EventTarget();
+  const page = new EventTarget();
+  browser.navigator = { onLine: true };
+  page.hidden = false;
+  let tick;
+  let calls = 0;
+  browser.setInterval = (fn, delay) => {
+    assert.equal(delay, 15_000);
+    tick = fn;
+    return 42;
+  };
+  browser.clearInterval = id => { assert.equal(id, 42); tick = null; };
+  const stop = watchInventoryUpdates(() => calls++, browser, page);
+  tick();
+  tick();
+  assert.equal(calls, 2);
+  page.hidden = true;
+  tick();
+  assert.equal(calls, 2);
+  page.hidden = false;
+  page.dispatchEvent(new Event("visibilitychange"));
+  browser.dispatchEvent(new Event("focus"));
+  assert.equal(calls, 4);
+  browser.navigator.onLine = false;
+  tick();
+  assert.equal(calls, 4);
+  browser.navigator.onLine = true;
+  browser.dispatchEvent(new Event("online"));
+  assert.equal(calls, 5);
+  stop();
+  assert.equal(tick, null);
+  page.dispatchEvent(new Event("visibilitychange"));
+  browser.dispatchEvent(new Event("focus"));
+  browser.dispatchEvent(new Event("online"));
+  assert.equal(calls, 5);
+});
