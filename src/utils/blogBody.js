@@ -14,6 +14,11 @@ for (const type of ["heading_open", "heading_close"]) {
   };
 }
 
+// Keep comparison tables readable on narrow screens without clipping the article.
+markdown.renderer.rules.table_open = () =>
+  '<div class="blog-table" role="region" aria-label="Article comparison table" tabindex="0" style="overflow-x:auto"><table>\n';
+markdown.renderer.rules.table_close = () => "</table></div>\n";
+
 export function renderBlogBody(body) {
   return markdown.render(String(body || ""));
 }

@@ -82,7 +82,7 @@ export default function BlogDetails() {
             <img src={selectedBlog.featuredImage} alt={`${selectedBlog.title} featured image`} className="mt-8 aspect-[16/9] w-full rounded-lg object-cover" loading="eager" />
           )}
           <div
-            className="mt-8 space-y-4 text-base font-medium leading-8 text-slate-700 [overflow-wrap:anywhere] [&_a]:font-semibold [&_a]:text-blue-700 [&_a]:underline [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-extrabold [&_h2]:text-slate-950 [&_h3]:text-lg [&_h3]:font-bold [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6"
+            className="mt-8 space-y-4 text-base font-medium leading-8 text-slate-700 [overflow-wrap:anywhere] [&_a]:font-semibold [&_a]:text-blue-700 [&_a]:underline [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-extrabold [&_h2]:text-slate-950 [&_h3]:text-lg [&_h3]:font-bold [&_ol]:list-decimal [&_ol]:pl-6 [&_table]:min-w-full [&_table]:text-left [&_td]:border-b [&_td]:border-slate-200 [&_td]:px-3 [&_td]:py-2 [&_td]:align-top [&_th]:border-b [&_th]:border-slate-300 [&_th]:bg-slate-50 [&_th]:px-3 [&_th]:py-2 [&_th]:align-top [&_ul]:list-disc [&_ul]:pl-6"
             dangerouslySetInnerHTML={{ __html: renderBlogBody(selectedBlog.body) }}
           />
           {selectedBlog.faqs && <section className="mt-10 border-t border-slate-200 pt-6"><h2 className="text-xl font-extrabold text-slate-950">Common Questions</h2>{selectedBlog.faqs.map(([question, answer]) => <details key={question} className="mt-4 rounded-lg border border-slate-200 p-4"><summary className="cursor-pointer font-bold">{question}</summary><p className="mt-2 text-slate-700">{answer}</p></details>)}</section>}
