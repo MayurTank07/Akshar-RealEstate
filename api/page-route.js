@@ -3,7 +3,9 @@ import path from "node:path";
 import { BUSINESS_INFO } from "../src/config/businessInfo.js";
 import { SITE_ORIGIN } from "../src/config/locationLandingPages.js";
 import { buildBreadcrumbSchema, buildBusinessSchemas, schemaScriptContent } from "../src/utils/structuredData.js";
-import { SEO_GUIDES } from "../src/config/seoGuides.js";
+import { SEO_GUIDES, getSeoGuide } from "../src/config/seoGuides.js";
+import { isEditoriallyIndexableBlog } from "../src/utils/blogEditorial.js";
+import { fetchPublicBlogs } from "../server/publicBlogs.js";
 
 const PUBLIC_PAGES = {
   "/": {
@@ -309,11 +311,28 @@ function privateMatch(pathname) {
   return match?.[1] || null;
 }
 
-export default function handler(req, res) {
+async function blogHubPage(page) {
+  try {
+    const blogs = await fetchPublicBlogs();
+    const publishedLinks = blogs.filter((blog) =>
+      isEditoriallyIndexableBlog(blog) &&
+      /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(blog.slug) &&
+      blog.title &&
+      !getSeoGuide(blog.slug)
+    ).map((blog) => [`/blog/${blog.slug}`, blog.title]);
+    return { ...page, links: [...page.links, ...publishedLinks] };
+  } catch (error) {
+    console.warn("Blog hub feed unavailable", error.message);
+    return page;
+  }
+}
+
+export default async function handler(req, res) {
   const shell = readIndexHtml();
   const pathname = normalizedPath(req);
-  const result = PUBLIC_PAGES[pathname]
-    ? publicPage(shell, pathname, PUBLIC_PAGES[pathname])
+  const page = pathname === "/blog" ? await blogHubPage(PUBLIC_PAGES[pathname]) : PUBLIC_PAGES[pathname];
+  const result = page
+    ? publicPage(shell, pathname, page)
     : NOINDEX_FOLLOW_PAGES[pathname]
       ? noindexFollowPage(shell, pathname, NOINDEX_FOLLOW_PAGES[pathname])
     : privateMatch(pathname)

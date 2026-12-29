@@ -3,6 +3,7 @@ import path from "node:path";
 import { PROPERTY_IMAGE_FALLBACK, optimizedImageUrl } from "../src/utils/imageSeo.js";
 import { buildBlogPostingJsonLd, buildBreadcrumbSchema, schemaScriptContent } from "../src/utils/structuredData.js";
 import { activeBlogLocationLinks, isEditoriallyIndexableBlog, isMeaningfulBlogDate, relevantPropertyLinksForBlog } from "../src/utils/blogEditorial.js";
+import { renderBlogBody } from "../src/utils/blogBody.js";
 import { getSeoGuide } from "../src/config/seoGuides.js";
 
 const API_BASE_URL =
@@ -58,16 +59,19 @@ function stripStaticSeo(html) {
 function replaceRoot(html, body) {
   const root = `<div id="root">${body}</div>`;
   if (/<div id="root">[\s\S]*?<\/div>\s*(?=<script|<noscript|<\/body>)/i.test(html)) {
-    return html.replace(/<div id="root">[\s\S]*?<\/div>\s*(?=<script|<noscript|<\/body>)/i, root);
+    return html.replace(/<div id="root">[\s\S]*?<\/div>\s*(?=<script|<noscript|<\/body>)/i, () => root);
   }
-  return html.replace("</body>", `${root}</body>`);
+  return html.replace("</body>", () => `${root}</body>`);
 }
 
 async function fetchBlog(slug) {
   const guide = getSeoGuide(slug);
   if (guide) return guide;
-  const response = await fetch(`${API_BASE_URL}/public/blogs/${encodeURIComponent(slug)}`);
-  if (!response.ok) return null;
+  const response = await fetch(`${API_BASE_URL}/public/blogs/${encodeURIComponent(slug)}`, {
+    signal: AbortSignal.timeout(12000),
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("Blog feed unavailable");
   const body = await response.json();
   return body?.data || null;
 }
@@ -110,7 +114,7 @@ function buildBlogPage(blog) {
           ${blog.excerpt ? `<p>${escapeHtml(blog.excerpt)}</p>` : ""}
         </header>
         ${blog.featuredImage ? `<img src="${escapeHtml(optimizedImageUrl(blog.featuredImage, { width: 1200, height: 675 }))}" width="1200" height="675" loading="eager" alt="${escapeHtml(`${blog.title} featured image`)}" style="width:100%;height:auto;border-radius:12px" />` : ""}
-        ${blog.sections ? blog.sections.map((section) => `<section><h2>${escapeHtml(section.heading)}</h2><p>${escapeHtml(section.text)}</p></section>`).join("") : `<section><h2>Guide Details</h2><div style="white-space:pre-line">${escapeHtml(blog.body)}</div></section>`}
+        <div class="akshar-blog-body" style="overflow-wrap:anywhere">${renderBlogBody(blog.body)}</div>
         ${blog.faqs ? `<section><h2>Common Questions</h2>${blog.faqs.map(([question, answer]) => `<details><summary>${escapeHtml(question)}</summary><p>${escapeHtml(answer)}</p></details>`).join("")}</section>` : ""}
         <section><h2>Explore Active Property Pages</h2>${linkList(relevantPropertyLinksForBlog(blog).map(([label, href]) => ({ label, href })))}</section>
         <section><h2>Related Property Locations</h2>${linkList(activeBlogLocationLinks(blog).map(([label, href]) => ({ label, href })))}</section>
@@ -170,7 +174,7 @@ export default async function handler(req, res) {
     const slug = decodeURIComponent(String(rawSlug)).trim().replace(/^\/+|\/+$/g, "").toLowerCase();
     if (!slug) return notFound(res);
     const blog = await fetchBlog(slug);
-    if (!isEditoriallyIndexableBlog(blog)) return notFound(res);
+    if (!blog || !isEditoriallyIndexableBlog(blog)) return notFound(res);
     const hasTrailingSlash = url.pathname.endsWith("/") || firstQueryValue(req.query?.slash) === "1";
     const hasQueryNoise = [...url.searchParams.keys()].some((key) => !["slug", "slash"].includes(key));
     if (slug !== blog.slug || hasTrailingSlash || hasQueryNoise) return redirect(res, canonicalPath(blog.slug));
@@ -180,7 +184,12 @@ export default async function handler(req, res) {
     res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
     res.end(html);
   } catch (error) {
+    if (error instanceof URIError) return notFound(res);
     console.error("Blog route handler failed", error);
-    notFound(res);
+    res.statusCode = 503;
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Retry-After", "60");
+    res.end("This property guide is temporarily unavailable. Please try again shortly.");
   }
 }

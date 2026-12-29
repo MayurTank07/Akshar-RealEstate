@@ -7,6 +7,7 @@ import {
 } from "../src/config/locationLandingPages.js";
 import { isEditoriallyIndexableBlog } from "../src/utils/blogEditorial.js";
 import { SEO_GUIDES } from "../src/config/seoGuides.js";
+import { fetchPublicBlogs } from "../server/publicBlogs.js";
 
 const API_BASE_URL =
   process.env.VITE_API_BASE_URL ||
@@ -56,14 +57,6 @@ async function fetchPublicProperties() {
     if (!response.ok) throw new Error("Inventory unavailable");
     return response.json();
   });
-}
-
-async function fetchPublicBlogs() {
-  const response = await fetch(`${API_BASE_URL}/public/blogs?limit=50`, { signal: AbortSignal.timeout(12000) });
-  if (!response.ok) throw new Error("Blog feed unavailable");
-  const body = await response.json();
-  if (!Array.isArray(body?.data)) throw new Error("Incomplete blog feed");
-  return body.data;
 }
 
 function salePages() {

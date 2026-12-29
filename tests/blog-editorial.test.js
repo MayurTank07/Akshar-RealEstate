@@ -15,7 +15,7 @@ const draft = {
 const published = {
   slug: "how-to-buy-plot-in-ahmedabad",
   title: "How to Buy a Plot in Ahmedabad",
-  body: "A plot requires title and land-use checks before purchase.",
+  body: "## Check land use\n\nA plot requires title and land-use checks before purchase. Read the [Gujarat registration guide](/blog/property-registration-checklist-gujarat).",
   isIndexable: true,
   relatedLocations: ["Ahmedabad", "Shela", "GIFT City"],
 };
@@ -60,6 +60,8 @@ test("published plot guide links to active, relevant property pages", async () =
   assert.equal(page.status, 200);
   assert.match(page.body, /<meta name="robots" content="index,follow/);
   assert.match(page.body, /href="\/plots-for-sale\/ahmedabad"/);
+  assert.match(page.body, /<h2>Check land use<\/h2>/);
+  assert.match(page.body, /<a href="\/blog\/property-registration-checklist-gujarat">Gujarat registration guide<\/a>/);
   assert.deepEqual(activeBlogLocationLinks(published).map((item) => item[1]), [
     "/properties-for-sale/ahmedabad",
     "/properties-for-sale/ahmedabad/shela",
@@ -72,6 +74,8 @@ test("five buyer guides have indexable pages, hub links and sitemap entries", as
   const hub = await render(pageRoute, "/blog");
   const sitemap = await render(sitemapRoute, "/sitemap-blog.xml");
   assert.match(hub.body, /<meta name="robots" content="index,follow/);
+  assert.match(hub.body, /href="\/blog\/how-to-buy-plot-in-ahmedabad"/);
+  assert.doesNotMatch(hub.body, /href="\/blog\/2-bhk-vs-3-bhk-in-gandhinagar"/);
   for (const guide of SEO_GUIDES) {
     const page = await render(blogRoute, `/blog/${guide.slug}`);
     assert.equal(page.status, 200);
