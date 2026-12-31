@@ -31,6 +31,8 @@ const primaryRegions = [
     city: "Ahmedabad",
     title: "Properties for Sale in Ahmedabad | Akshar Estate",
     h1: "Properties for Sale in Ahmedabad",
+    metaDescription: "Browse properties for sale in Ahmedabad, including flats, plots, land and shops. Compare asking prices, listed areas and possession details before a site visit.",
+    quickAnswer: "Browse current Ahmedabad listings and use the property type filters to narrow your search. Compare asking price, listed area and possession details, then open a listing for photos and site visit options.",
     intro: "Ahmedabad has a wide real estate mix for end users and investors, from family apartments and plotted developments to shops, offices and commercial corridors across the west, north and south belts.",
     nearbyAreas: ["Bopal", "South Bopal", "Shela", "Thaltej", "Gota", "Science City"],
     landmarks: ["SG Highway", "SP Ring Road", "Science City", "Gujarat University", "Sabarmati Riverfront"],

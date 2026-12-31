@@ -227,7 +227,7 @@ function buildAnswerBlock(page, listings) {
   return `
       <section aria-label="Direct answer">
         <h2>Quick Answer</h2>
-        <p><strong>${escapeHtml(answerSummary(page, listings))}</strong></p>
+        <p><strong>${escapeHtml(page.quickAnswer || answerSummary(page, listings))}</strong></p>
       </section>`;
 }
 
