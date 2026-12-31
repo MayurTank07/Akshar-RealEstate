@@ -1,4 +1,5 @@
 import { defaultReviewSection } from "../utils/reviewContent";
+import { aboutGuidance, aboutIntro } from "./publicPageCopy.js";
 export const defaultNavbarAreas = [
   "Properties for sale in Bodakdev",
   "Properties for sale in Thaltej",
@@ -27,8 +28,8 @@ export const defaultTopLists = [
 
 export const defaultAboutContent = {
   title: "Real Estate with Akshar Estate The Property HUB Confidence.",
-  subtitle: "Akshar Estate The Property HUB is a Gujarat-focused brokerage committed to helping clients find the right property with transparency and ease.",
-  mainDescription: "We simplify real estate and build lasting relationships through performance. We connect people to the best residential and commercial opportunities.",
+  subtitle: aboutIntro,
+  mainDescription: aboutGuidance,
   heroImage: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&q=80&w=2000",
   ownerName: "Hitesh Patel",
   ownerPhoto: "",

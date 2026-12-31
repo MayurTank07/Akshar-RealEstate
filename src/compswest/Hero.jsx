@@ -49,7 +49,7 @@ function safeSearchQuery(value = "") {
     .slice(0, 120);
 }
 
-export default function PricingPage({ category, type, city: selectedCity, filters, pageTitle = "", intentPage = null, intro = null }) {
+export default function PricingPage({ category, type, city: selectedCity, filters, pageTitle = "", pageGuidance = "", intentPage = null, intro = null }) {
   const { category: routeCategory, slug } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -362,6 +362,7 @@ export default function PricingPage({ category, type, city: selectedCity, filter
             resetFilters={resetFilters}
             searchType={searchType}
             pageTitle={pageTitle}
+            pageGuidance={pageGuidance}
           />
         </div>
 
@@ -393,6 +394,7 @@ export default function PricingPage({ category, type, city: selectedCity, filter
               resetFilters={resetFilters}
               searchType={searchType}
               pageTitle={pageTitle}
+              pageGuidance={pageGuidance}
             />
           </div>
         </div>
@@ -494,7 +496,7 @@ function FilterSection({ children, title }) {
   );
 }
 
-function PropertyResults({ activeCity, activeType, desktop = false, filteredListings, groupedResults, loading = false, error = "", query, intentPage, handleSaveClick, isPropertySaved, resetFilters, searchType, pageTitle = "" }) {
+function PropertyResults({ activeCity, activeType, desktop = false, filteredListings, groupedResults, loading = false, error = "", query, intentPage, handleSaveClick, isPropertySaved, resetFilters, searchType, pageTitle = "", pageGuidance = "" }) {
   const hasQuery = Boolean(query?.trim());
   const newProjectMode = searchType === "New Projects";
 
@@ -544,6 +546,7 @@ function PropertyResults({ activeCity, activeType, desktop = false, filteredList
               <h1 className="mt-1 text-3xl font-extrabold text-slate-950">
                 {pageTitle || (newProjectMode ? "New projects" : String(searchType).toLowerCase().includes("rent") ? "Properties for rent" : "Properties for sale")}
               </h1>
+              {pageGuidance && <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">{pageGuidance}</p>}
             </>
           )}
         </div>

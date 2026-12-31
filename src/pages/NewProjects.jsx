@@ -1,6 +1,7 @@
 import Hero from "../compswest/Hero";
 import Breadcrumbs from "../components/Breadcrumbs";
 import Footer from "../components/Footer";
+import { newProjectsGuidance } from "../config/publicPageCopy";
 
 export default function NewProjects() {
   return (
@@ -9,6 +10,7 @@ export default function NewProjects() {
         category="New Projects"
         type="All"
         city="All"
+        pageGuidance={newProjectsGuidance}
         filters={{
           activeCity: "All",
           activeType: "All",

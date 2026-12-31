@@ -19,6 +19,7 @@ const defaults = {
 
 export function migrateLegacySiteContent(content) {
   const contact = content.contactContent || {};
+  const about = content.aboutContent || {};
   const legacyAddress = "4/1, 4Th Floor, B.K.Complex, Above Kotak Mahindra Bank, Opp, Canara Bank, Gh Road, Sector 16, Gandhinagar : 382016 Gujarat India";
   const migratedContact = {
     ...contact,
@@ -33,6 +34,12 @@ export function migrateLegacySiteContent(content) {
   };
   return {
     ...content,
+    aboutContent: {
+      ...defaultAboutContent,
+      ...about,
+      subtitle: about.subtitle === "Akshar Estate The Property HUB is a Gujarat-focused brokerage committed to helping clients find the right property with transparency and ease." ? defaultAboutContent.subtitle : about.subtitle ?? defaultAboutContent.subtitle,
+      mainDescription: about.mainDescription === "We simplify real estate and build lasting relationships through performance. We connect people to the best residential and commercial opportunities." ? defaultAboutContent.mainDescription : about.mainDescription ?? defaultAboutContent.mainDescription,
+    },
     contactContent: { ...defaultContactContent, ...migratedContact },
     heroTitle: content.heroTitle === "We Turn Spaces into Places You Call Home" ? defaults.heroTitle : content.heroTitle,
     heroSubtitle: /^Discover verified homes, apartments, and investment-ready properties across /i.test(content.heroSubtitle || "") || content.heroSubtitle === "Explore verified agricultural land, residential plots and sale properties in Gandhinagar, Ahmedabad and nearby Gujarat locations." ? defaults.heroSubtitle : content.heroSubtitle,
