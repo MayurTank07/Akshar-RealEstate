@@ -6,6 +6,7 @@ import { buildBreadcrumbSchema, buildBusinessSchemas, schemaScriptContent } from
 import { SEO_GUIDES, getSeoGuide } from "../src/config/seoGuides.js";
 import { isEditoriallyIndexableBlog } from "../src/utils/blogEditorial.js";
 import { fetchPublicBlogs } from "../server/publicBlogs.js";
+import { aboutGuidance, aboutIntro, newProjectsGuidance, propertiesGuidance } from "../src/config/publicPageCopy.js";
 
 const PUBLIC_PAGES = {
   "/": {
@@ -31,7 +32,7 @@ const PUBLIC_PAGES = {
     description: "Browse flats, plots, shops, offices, houses and commercial property in Ahmedabad, Gandhinagar and nearby Akshar Estate locations.",
     h1: "Properties for Sale in Gujarat",
     body: "Browse active Akshar Estate listings by location, property type, BHK, price and availability.",
-    answer: "Use Akshar Estate to compare active property listings with photos, price, area, locality, property code, supervisor contact and site-visit support before shortlisting.",
+    answer: propertiesGuidance,
     links: [
       ["/properties-for-sale/gandhinagar", "Properties for sale in Gandhinagar"],
       ["/properties-for-sale/ahmedabad", "Properties for sale in Ahmedabad"],
@@ -43,15 +44,15 @@ const PUBLIC_PAGES = {
     description: "Explore new project property options across Gandhinagar, Ahmedabad and nearby Gujarat locations with Akshar Estate.",
     h1: "New Property Projects in Gujarat",
     body: "Track new project opportunities and contact Akshar Estate for current project details.",
-    answer: "Akshar Estate helps buyers review new project options by location, possession status, amenities, pricing, documentation and site-visit availability.",
+    answer: newProjectsGuidance,
     links: [["/properties", "Browse all properties"]],
   },
   "/about": {
     title: "About Akshar Estate The Property HUB | Gandhinagar Real Estate",
     description: "Learn about Akshar Estate The Property HUB, a Gandhinagar-based real estate team serving buyers, sellers and investors across Gujarat.",
     h1: "About Akshar Estate The Property HUB",
-    body: "Akshar Estate supports property buyers, sellers and investors with sale and investment opportunities across Gujarat.",
-    answer: "Akshar Estate The Property HUB is a local real estate team in Gandhinagar serving buyers, sellers and investors across agricultural land, plots, residential and commercial property in Gandhinagar, Ahmedabad and nearby Gujarat locations.",
+    body: aboutIntro,
+    answer: aboutGuidance,
     links: [["/contact", "Contact Akshar Estate"], ["/properties", "Browse properties"]],
   },
   "/services": {
