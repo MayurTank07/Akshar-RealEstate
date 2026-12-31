@@ -76,7 +76,7 @@ export default function LocationLanding({ typePrefix = "" }) {
         <h2 className="text-2xl font-bold text-slate-950">About {page.name}</h2>
         <p className="mt-3 max-w-4xl leading-7">{page.intro}</p>
         {page.connectivity && <p className="mt-3 max-w-4xl leading-7">{page.connectivity}</p>}
-        <p className="mt-4 max-w-4xl leading-7">Confirm the latest availability, asking price, title documents, permitted use and site access with Akshar Estate before arranging a visit.</p>
+        <p className="mt-4 max-w-4xl leading-7">{page.quickAnswer || "Confirm the latest availability, asking price, title documents, permitted use and site access with Akshar Estate before arranging a visit."}</p>
       </section>
       {seoGuidesForPath(page.path).length > 0 && <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"><h2 className="text-2xl font-bold text-slate-950">Buyer guides for this area</h2><div className="mt-4 flex flex-wrap gap-3">{seoGuidesForPath(page.path).map((guide) => <Link key={guide.slug} to={`/blog/${guide.slug}`} className="rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 font-semibold text-blue-700 hover:bg-blue-100">{guide.title}</Link>)}</div></section>}
       <nav aria-label="Related property searches" className="mx-auto flex max-w-7xl flex-wrap gap-x-5 gap-y-2 px-4 py-8 text-sm font-semibold text-blue-700 sm:px-6 lg:px-8">
