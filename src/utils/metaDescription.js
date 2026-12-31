@@ -1,5 +1,7 @@
 const DESCRIPTION_LIMIT = 160;
-const sentenceSegmenter = new Intl.Segmenter("en", { granularity: "sentence" });
+const sentenceSegmenter = typeof Intl.Segmenter === "function"
+  ? new Intl.Segmenter("en", { granularity: "sentence" })
+  : null;
 
 function normalizeDescription(value) {
   return String(value || "").replace(/\s+/g, " ").trim();
@@ -12,8 +14,11 @@ export function formatMetaDescription(value, fallback = "") {
   if (description.length < DESCRIPTION_LIMIT ||
       (description.length === DESCRIPTION_LIMIT && /[.!?]$/.test(description))) return description;
 
+  const sentences = sentenceSegmenter
+    ? Array.from(sentenceSegmenter.segment(description), ({ segment }) => segment)
+    : description.match(/.+?(?:[.!?](?:["”’)])?(?= |$)|$) */gu) || [];
   let complete = "";
-  for (const { segment } of sentenceSegmenter.segment(description)) {
+  for (const segment of sentences) {
     const next = (complete + segment).trimEnd();
     if (next.length > DESCRIPTION_LIMIT || !/[.!?](?:["”’)])?$/.test(next)) break;
     complete = next + " ";
