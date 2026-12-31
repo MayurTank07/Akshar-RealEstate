@@ -110,6 +110,7 @@ function PropertyGrid({ section, loading = false, error = "" }) {
   const railRef = useRef(null);
   const [canScroll, setCanScroll] = useState({ previous: false, next: false });
   const railId = `${section.id}-property-rail`;
+  const eyebrowColor = section.id === "priority" || section.id === "recent" ? "text-slate-600" : "text-slate-400";
 
   useEffect(() => {
     const rail = railRef.current;
@@ -143,7 +144,7 @@ function PropertyGrid({ section, loading = false, error = "" }) {
     <section>
       <div className="mb-5 flex items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-slate-400">
+          <p className={`text-[11px] font-extrabold uppercase tracking-[0.18em] ${eyebrowColor}`}>
             {section.eyebrow}
           </p>
           <h3 className="mt-1 text-xl font-extrabold text-slate-950 sm:text-2xl">
