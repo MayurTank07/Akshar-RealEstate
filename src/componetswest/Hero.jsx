@@ -266,7 +266,7 @@ const PropertyDetails = ({ property, whatsappAvailable, onWhatsAppEnquiry }) => 
                     width: 240,
                     height: 160,
                     widths: [160, 240, 320],
-                    sizes: "(max-width: 640px) 33vw, 160px",
+                    sizes: "(min-width: 82rem) calc(12.5rem - 4px), (min-width: 40rem) calc((100vw - 7rem) / 6 - 4px), calc((100vw - 3.5rem) / 3 - 4px)",
                     className: "h-full w-full object-cover",
                   })}
                 />

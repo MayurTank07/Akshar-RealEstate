@@ -5,7 +5,7 @@ export const propertyHeroImage = {
   width: 768,
   height: 480,
   widths: [480, 640, 768, 960, 1280, 1600],
-  sizes: "(max-width: 768px) calc(100vw - 32px), (max-width: 1200px) 96vw, 1184px",
+  sizes: "(min-width: 82rem) 80rem, calc(100vw - 2rem)",
 };
 
 const DEFAULT_WIDTHS = [480, 768, 1024, 1360, 1600];
