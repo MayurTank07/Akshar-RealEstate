@@ -1,3 +1,4 @@
+import { formatMetaDescription } from "../src/utils/metaDescription.js";
 import { visitLink } from "../src/utils/saleInventory.js";
 import { propertyHeroImage, propertyImageAlt } from "../src/utils/imageSeo.js";
 import { campaignKeys, campaignSuffix } from "../src/utils/campaignParams.js";
@@ -307,7 +308,7 @@ function storedMetaDescription(property) {
   if (prioritySeo?.description) return prioritySeo.description;
   const description = cleanPropertyText(property.metaDescription || property.seo?.metaDescription || "");
   if (!description) return "";
-  if (/view price,\s*(carpet area,\s*)?amenities,\s*photos,\s*location and contact details/i.test(description)) return "";
+  if (/view price,\s*(carpet area,\s*)?(amenities,\s*)?photos,\s*location and contact details/i.test(description)) return "";
   return description;
 }
 
@@ -315,11 +316,12 @@ function propertyMetaDescription(property) {
   const price = priceLabel(property);
   const area = primaryAreaLabel(property);
   const details = [area, price && `priced at ${price}`].filter(Boolean).join(", ");
-  return compact(
-    storedMetaDescription(property) ||
-      `${propertyKind(property)} for ${listingAction(property).toLowerCase()} in ${propertyLocation(property) || "Gujarat"}${details ? ` with ${details}` : ""}. View photos, location details, supervisor contact and similar active listings.`,
-    160
+  const identity = `${propertyKind(property)} for ${listingAction(property).toLowerCase()} in ${propertyLocation(property) || "Gujarat"}`;
+  const generated = formatMetaDescription(
+    `${identity}${details ? ` with ${details}` : ""}. See photos and arrange a visit.`,
+    `${identity}. See property details and photos.`
   );
+  return formatMetaDescription(storedMetaDescription(property), generated);
 }
 
 function propertyImages(property) {

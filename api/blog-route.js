@@ -1,3 +1,4 @@
+import { formatMetaDescription } from "../src/utils/metaDescription.js";
 import fs from "node:fs";
 import path from "node:path";
 import { PROPERTY_IMAGE_FALLBACK, optimizedImageUrl } from "../src/utils/imageSeo.js";
@@ -11,6 +12,7 @@ const API_BASE_URL =
   process.env.API_BASE_URL ||
   "https://akshar-realestate-backend.onrender.com/api";
 const SITE_ORIGIN = (process.env.SITE_ORIGIN || process.env.FRONTEND_URL || "https://www.aksharestate.in").replace(/\/$/, "");
+const RETIRED_GUIDES = { "2-bhk-vs-3-bhk-in-gandhinagar": "2-bhk-or-3-bhk-gandhinagar-home-guide" };
 const BLOG_PATH_RE = /^\/blog\/([^/?#]+)\/?/i;
 
 function firstQueryValue(value) {
@@ -125,7 +127,7 @@ function buildBlogPage(blog) {
 function injectBlogHtml(shell, blog) {
   const url = `${SITE_ORIGIN}${canonicalPath(blog.slug)}`;
   const title = compact(blog.metaTitle || blog.title, 70);
-  const description = compact(blog.metaDescription || blog.excerpt, 160);
+  const description = formatMetaDescription(blog.metaDescription, blog.excerpt);
   const image = blog.featuredImage || PROPERTY_IMAGE_FALLBACK;
   const breadcrumbs = [
     { label: "Home", href: "/" },
@@ -173,7 +175,7 @@ export default async function handler(req, res) {
     const rawSlug = firstQueryValue(req.query?.slug) || BLOG_PATH_RE.exec(url.pathname)?.[1] || "";
     const slug = decodeURIComponent(String(rawSlug)).trim().replace(/^\/+|\/+$/g, "").toLowerCase();
     if (!slug) return notFound(res);
-    const blog = await fetchBlog(slug);
+    const blog = await fetchBlog(Object.hasOwn(RETIRED_GUIDES, slug) ? RETIRED_GUIDES[slug] : slug);
     if (!blog || !isEditoriallyIndexableBlog(blog)) return notFound(res);
     const hasTrailingSlash = url.pathname.endsWith("/") || firstQueryValue(req.query?.slash) === "1";
     const hasQueryNoise = [...url.searchParams.keys()].some((key) => !["slug", "slash"].includes(key));

@@ -1,3 +1,4 @@
+import { formatMetaDescription } from "../src/utils/metaDescription.js";
 import { propertyImageAlt } from "../src/utils/imageSeo.js";
 import { campaignKeys, campaignSuffix } from "../src/utils/campaignParams.js";
 import { unavailable } from "../src/utils/unavailable.js";
@@ -35,10 +36,6 @@ function escapeHtml(value) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-}
-
-function compact(value, limit) {
-  return String(value || "").replace(/\s+/g, " ").trim().slice(0, limit);
 }
 
 function canonicalUrl(page) {
@@ -147,19 +144,30 @@ function uniqueValues(items, selector) {
 
 function pageMetaDescription(page, listings) {
   const count = listings.length;
+  const fallback = `${page.h1}. See asking prices, area, and visit details.`;
   if (page.kind === "property-type") {
-    if (count === 1 && propertyArea(listings[0]) !== "Area on request" && formatPrice(listings[0]) !== "Price on request") {
-      return compact(`${page.h1}: compare ${propertyArea(listings[0])} at ${formatPrice(listings[0])}. Check property details, documents and site visit options with Akshar Estate.`, 160);
+    const area = count === 1 ? propertyArea(listings[0]) : "";
+    const price = count === 1 ? formatPrice(listings[0]) : "";
+    if (area && price && area !== "Area on request" && price !== "Price on request") {
+      return formatMetaDescription(
+        `${page.h1}: compare ${area} at ${price}. Check documents, access and site visit options.`,
+        fallback
+      );
     }
-    return compact(`${page.h1}. Compare ${count} current Akshar Estate ${count === 1 ? "listing" : "listings"}, asking prices, area, location and site visit details.`, 160);
+    return formatMetaDescription(
+      count
+        ? `${page.h1}. Compare ${count} current ${count === 1 ? "listing" : "listings"} by price, area and location.`
+        : fallback,
+      fallback
+    );
   }
   if (page.kind === "bhk") {
-    return compact(`Compare ${count} active ${page.bhk} BHK ${count === 1 ? "property" : "properties"} for sale in ${page.localityName}, ${page.city}. Check price, area, parking, possession and visit details.`, 160);
+    return formatMetaDescription(
+      `${page.h1}. Compare price, usable area, parking, possession and viewing details.`,
+      fallback
+    );
   }
-  return compact(
-    `${count ? `Explore ${count} current properties` : "Explore property options"} for sale in ${page.name}. Compare local listings, property types, BHK options, nearby areas, landmarks and supervisor contact with Akshar Estate.`,
-    160
-  );
+  return formatMetaDescription(fallback);
 }
 
 function pagePlace(page = {}) {
@@ -495,7 +503,7 @@ function jsonLd(data, id) {
 function injectHtml(shell, page, context) {
   const { allListings, visibleListings, propertyTypes, bhkOptions, currentPage, totalPages, filtered, shouldIndex, relatedBlogs = [] } = context;
   const title = page.title;
-  const description = page.metaDescription || pageMetaDescription(page, allListings);
+  const description = formatMetaDescription(page.metaDescription, pageMetaDescription(page, allListings));
   const robots = shouldIndex ? "index,follow,max-image-preview:large" : "noindex,follow";
   const firstImage = propertyImage(allListings[0]);
   const head = [

@@ -1,7 +1,7 @@
+import { formatMetaDescription } from "./metaDescription.js";
 import { buildPropertyJsonLd, schemaScriptContent } from "./structuredData";
 import { priorityPropertySeo } from "../config/priorityPropertySeo";
 
-const SITE_NAME = "Akshar Estate The Property HUB";
 
 function compact(value, limit) {
   return String(value || "").replace(/\s+/g, " ").trim().slice(0, limit);
@@ -60,7 +60,10 @@ function generatedMetaDescription(property, { title, type, location }) {
   const price = priceLabel(property);
   const area = primaryAreaLabel(property);
   const facts = [area, price && `priced at ${price}`].filter(Boolean).join(", ");
-  return `${title || type} in ${location}${facts ? ` with ${facts}` : ""}. View photos, locality details, supervisor contact and similar active listings from ${SITE_NAME}.`;
+  return formatMetaDescription(
+    `${title || type} in ${location}${facts ? ` with ${facts}` : ""}. See photos and arrange a visit.`,
+    `${title || type} in ${location}. See property details and photos.`
+  );
 }
 
 function storedSeoTitle(property) {
@@ -77,7 +80,7 @@ function storedMetaDescription(property) {
   if (prioritySeo?.description) return prioritySeo.description;
   const description = cleanPropertyText(property.metaDescription || property.seo?.metaDescription || "");
   if (!description) return "";
-  if (/view price,\s*(carpet area,\s*)?amenities,\s*photos,\s*location and contact details/i.test(description)) return "";
+  if (/view price,\s*(carpet area,\s*)?(amenities,\s*)?photos,\s*location and contact details/i.test(description)) return "";
   return description;
 }
 
@@ -87,9 +90,9 @@ export function buildPropertySeo(property) {
   const action = /rent|lease/i.test(String(property.listingType || property.dealType || "")) ? "Rent" : "Sale";
   const canonical = property.canonicalUrl || `${window.location.origin}/property/${property.slug || property._id || property.id || ""}`;
   const metaTitle = compact(storedSeoTitle(property) || `${property.bhk ? `${property.bhk} BHK ` : ""}${type} for ${action} in ${location} | Akshar Estate`, 68);
-  const metaDescription = compact(storedMetaDescription(property) ||
-    generatedMetaDescription(property, { title: `${type} for ${action.toLowerCase()}`, type, location }),
-    160
+  const metaDescription = formatMetaDescription(
+    storedMetaDescription(property),
+    generatedMetaDescription(property, { title: `${type} for ${action.toLowerCase()}`, type, location })
   );
   return { title: metaTitle, description: metaDescription, canonical };
 }

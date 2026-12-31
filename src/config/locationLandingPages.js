@@ -1,3 +1,5 @@
+import { formatMetaDescription } from "../utils/metaDescription.js";
+
 export const SITE_ORIGIN = "https://www.aksharestate.in";
 
 export function slugifyLocation(value) {
@@ -214,8 +216,12 @@ const localityPages = localityDefinitions.map(([regionSlug, name, city, intro, n
 function locationMetaDescription(page) {
   const place = page.kind === "locality" || page.regionSlug ? `${page.name}, ${page.city}` : page.name;
   const nearby = (page.nearbyAreas || []).slice(0, 3).join(", ");
-  const text = `Explore properties for sale in ${place} with active listings${nearby ? `, nearby areas like ${nearby}` : ""}, FAQs and Akshar Estate contact.`;
-  return text.length > 160 ? `${text.slice(0, 157).replace(/\s+\S*$/, "")}...` : text;
+  const primary = `Explore properties for sale in ${place}.`;
+  const nearbySentence = nearby ? ` Compare nearby areas such as ${nearby}.` : "";
+  return formatMetaDescription(
+    `${primary}${nearbySentence} See available listings and visit details.`,
+    primary
+  );
 }
 
 primaryRegions.forEach((page) => {

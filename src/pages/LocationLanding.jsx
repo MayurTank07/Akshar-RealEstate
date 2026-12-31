@@ -5,6 +5,7 @@ import Breadcrumbs from "../components/Breadcrumbs";
 import Footer from "../components/Footer";
 import { getBhkIntentPage, getPropertyTypeIntentPage, getSaleLandingPage, landingStateForPage } from "../config/locationLandingPages";
 import { seoGuidesForPath } from "../config/seoGuides";
+import { formatMetaDescription } from "../utils/metaDescription";
 
 export default function LocationLanding({ typePrefix = "" }) {
   const { region, locality, intent, typeLocation } = useParams();
@@ -16,12 +17,21 @@ export default function LocationLanding({ typePrefix = "" }) {
   useEffect(() => {
     if (!page) return undefined;
     const previousTitle = document.title;
+    const canonical = `https://www.aksharestate.in${page.path}`;
+    const serverDescription = document.querySelector("link[rel='canonical']")?.href === canonical
+      ? document.querySelector("meta[name='description']")?.content
+      : "";
+    const description = formatMetaDescription(
+      serverDescription || page.metaDescription || page.intro,
+      `${page.h1}. Compare listings and visit details.`
+    );
     const updates = [
-      ["meta[name='description']", "content", page.metaDescription || page.intro],
-      ["link[rel='canonical']", "href", `https://www.aksharestate.in${page.path}`],
+      ["meta[name='description']", "content", description],
+      ["link[rel='canonical']", "href", canonical],
       ["meta[property='og:title']", "content", page.title],
-      ["meta[property='og:description']", "content", page.metaDescription || page.intro],
-      ["meta[property='og:url']", "content", `https://www.aksharestate.in${page.path}`],
+      ["meta[property='og:description']", "content", description],
+      ["meta[property='og:url']", "content", canonical],
+      ["meta[name='twitter:description']", "content", description],
     ];
     const restore = updates.map(([selector, attribute, value]) => {
       const existing = document.querySelector(selector);

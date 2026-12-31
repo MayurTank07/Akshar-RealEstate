@@ -165,6 +165,20 @@ test("single-listing plot pages show readable price and area in search copy", as
   assert.doesNotMatch(page.body, /\| 8500000 \|/);
 });
 
+test("long listing descriptions keep the verified area and price with a complete ending", async () => {
+  for (const [route, pathname, price] of [
+    [saleLandingRoute, "/agricultural-land-for-sale/dashela", "₹24,00,00,000"],
+    [saleLandingRoute, "/agricultural-land-for-sale/jhakhora", "₹11,00,00,000"],
+    [propertyRoute, "/property/2-bhk-apartments-for-sale-gandhinagar-gandhinagar-0060", "₹90,00,000"],
+  ]) {
+    const { body } = await render(route, pathname);
+    const description = body.match(/<meta name="description" content="([^"]+)"/)?.[1];
+    assert.ok(description?.includes(price), pathname);
+    assert.ok(description.length <= 160, pathname);
+    assert.match(description, /[.!?]$/, pathname);
+  }
+});
+
 test("old priority property slugs redirect to current live slugs", async () => {
   const legacy = [
     ["agriculture-land-for-sale-viramgam-ahmedabad-0068", "agriculture-land-for-sale-viramgam-viramgam-0068"],
