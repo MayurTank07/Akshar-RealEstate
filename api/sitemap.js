@@ -16,13 +16,21 @@ const API_BASE_URL =
 
 const STATIC_PAGES = [
   { path: "/", lastmod: "2026-08-17" },
-  { path: "/properties", lastmod: "2026-08-17" },
-  { path: "/new-projects", lastmod: "2026-08-17" },
-  { path: "/about", lastmod: "2026-08-17" },
+  { path: "/properties", lastmod: "2026-12-31" },
+  { path: "/new-projects", lastmod: "2026-12-31" },
+  { path: "/about", lastmod: "2026-12-31" },
   { path: "/services", lastmod: "2026-08-17" },
   { path: "/contact", lastmod: "2026-08-17" },
   { path: "/blog", lastmod: "2026-11-01" },
 ];
+
+// Fixed publication dates; inventory revisions can advance these dates.
+const LANDING_EDITORIAL_DATES = {
+  "/properties-for-sale/ahmedabad": "2026-12-31",
+  "/flats-for-sale/ahmedabad": "2027-01-01",
+  "/2-bhk-flats-for-sale/gandhinagar": "2027-01-01",
+  "/agricultural-land-for-sale/gandhinagar": "2027-01-01",
+};
 
 const SITEMAP_FILES = [
   "sitemap-pages.xml",
@@ -88,7 +96,9 @@ function activeInventoryPageEntries(properties, pages) {
   return pages.flatMap((page) => {
     const matches = indexableProperties.filter((property) => propertyMatchesPage(property, page));
     if (!page.verified || !page.intro || page.duplicateOf || !matches.length) return [];
-    return [{ path: page.path, lastmod: newestLastmod(matches) }];
+    const lastmod = [newestLastmod(matches), LANDING_EDITORIAL_DATES[page.path]]
+      .map(cleanDate).filter(Boolean).sort().at(-1) || "";
+    return [{ path: page.path, lastmod }];
   });
 }
 

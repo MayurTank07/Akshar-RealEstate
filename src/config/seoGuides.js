@@ -1,3 +1,5 @@
+import { BUYER_GUIDE_LINKS } from "./buyerGuideLinks.js";
+
 const publishedAt = "2026-11-01T00:00:00.000Z";
 const updatedAt = "2026-12-29T18:09:13.586Z";
 
@@ -165,5 +167,5 @@ export function getSeoGuide(slug) {
 }
 
 export function seoGuidesForPath(path) {
-  return SEO_GUIDES.filter((guide) => guide.relatedPaths.includes(path));
+  return BUYER_GUIDE_LINKS[path] || SEO_GUIDES.filter((guide) => guide.relatedPaths.includes(path));
 }
