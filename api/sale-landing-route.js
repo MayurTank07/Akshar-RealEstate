@@ -1,3 +1,4 @@
+import { BUYER_GUIDE_LINKS } from "../src/config/buyerGuideLinks.js";
 import { formatMetaDescription } from "../src/utils/metaDescription.js";
 import { propertyImageAlt } from "../src/utils/imageSeo.js";
 import { campaignKeys, campaignSuffix } from "../src/utils/campaignParams.js";
@@ -83,6 +84,7 @@ async function fetchPublicProperties() {
 
 async function fetchPublicBlogs(page) {
   const guides = seoGuidesForPath(page.path);
+  if (BUYER_GUIDE_LINKS[page.path]) return guides;
   const location = page.localityName || page.name || page.city || "";
   try {
     const response = await fetch(`${API_BASE_URL}/public/blogs?location=${encodeURIComponent(location)}&limit=4`, { signal: AbortSignal.timeout(12000) });
