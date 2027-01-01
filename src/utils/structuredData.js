@@ -75,6 +75,7 @@ function socialProfiles(contact = {}) {
     socials.youtube,
     socials.x,
     ...(BUSINESS_INFO.socialProfiles || []),
+    BUSINESS_INFO.googleMapsUrl,
   ].map((url) => absoluteUrl(url)).filter(Boolean);
 }
 
@@ -90,6 +91,7 @@ export function businessIdentity(contact = {}) {
     name: BUSINESS_INFO.name,
     alternateName: BUSINESS_INFO.alternateName,
     url: BUSINESS_INFO.url,
+    foundingDate: BUSINESS_INFO.foundingDate,
     logo: BUSINESS_INFO.logo,
     image: BUSINESS_INFO.image,
     description: contact.footerDescription || BUSINESS_INFO.description,
@@ -194,6 +196,7 @@ export function buildBusinessSchemas({ path = "/", pageName = BUSINESS_INFO.name
       name: identity.name,
       alternateName: identity.alternateName,
       url: identity.url,
+      foundingDate: identity.foundingDate,
       logo: identity.logo,
       image: identity.image,
       description: identity.description,

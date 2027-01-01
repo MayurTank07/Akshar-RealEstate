@@ -4,6 +4,8 @@ export const BUSINESS_INFO = {
   name: "Akshar Estate The Property HUB",
   alternateName: "Akshar Estate: The Property Hub",
   url: SITE_ORIGIN,
+  foundingDate: "2006",
+  googleMapsUrl: "https://www.google.com/maps?cid=9725295442371754622",
   logo: `${SITE_ORIGIN}/akshar-logo-512.jpeg`,
   image: `${SITE_ORIGIN}/akshar-logo.jpeg`,
   description: "Akshar Estate The Property HUB helps buyers, sellers and investors explore agricultural land, plots, residential and commercial property across Gujarat.",
